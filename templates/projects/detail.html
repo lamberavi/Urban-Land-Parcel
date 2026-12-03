@@ -1,0 +1,392 @@
+{% extends 'base.html' %}
+
+{% block title %}{{ project.name }} - UrbanCadastral AI{% endblock %}
+
+{% block content %}
+<div class="container-fluid p-0">
+    <!-- Breadcrumb -->
+    <nav class="breadcrumb-custom">
+        <a href="{% url 'dashboard' %}">Dashboard</a> /
+        <a href="{% url 'project_list' %}">Projects</a> /
+        <span class="text-dark fw-semibold">{{ project.name }}</span>
+    </nav>
+
+    <!-- Project Header & Action Toolbar -->
+    <div class="card border-0 shadow-sm rounded-3 mb-4">
+        <div class="card-body p-4">
+            <div class="d-flex flex-wrap justify-content-between align-items-start gap-3">
+                <div>
+                    <div class="d-flex align-items-center gap-2 mb-1">
+                        <h4 class="fw-bold mb-0 text-dark">{{ project.name }}</h4>
+                        <span class="badge bg-primary-subtle text-primary border">{{ project.get_status_display }}</span>
+                    </div>
+                    <p class="text-muted small mb-2">
+                        <i class="bi bi-geo-alt-fill text-danger me-1"></i>{{ project.locality }}, {{ project.city }}, {{ project.district }}, {{ project.state }}
+                        &bull; Target Area: <strong>{{ project.target_area_hectares }} Ha</strong>
+                        &bull; CRS: <code>{{ project.crs_code }}</code>
+                    </p>
+                    <p class="small text-muted mb-0">{{ project.survey_description|default:"No survey description provided." }}</p>
+                </div>
+
+                <div class="d-flex flex-wrap gap-2">
+                    <a href="{% url 'map_view' project_id=project.id %}" class="btn btn-primary btn-sm fw-semibold shadow-sm">
+                        <i class="bi bi-map me-1"></i>Open Web GIS Map
+                    </a>
+                    <a href="{% url 'ai_extraction' project_id=project.id %}" class="btn btn-outline-primary btn-sm fw-semibold">
+                        <i class="bi bi-cpu me-1"></i>AI Feature Extraction
+                    </a>
+                    <a href="{% url 'validation_dashboard' project_id=project.id %}" class="btn btn-outline-warning text-dark btn-sm fw-semibold">
+                        <i class="bi bi-exclamation-octagon me-1"></i>Topology ({{ project.validation_error_count }})
+                    </a>
+                    <a href="{% url 'ground_truth_dashboard' project_id=project.id %}" class="btn btn-outline-success btn-sm fw-semibold">
+                        <i class="bi bi-pin-map me-1"></i>Ground-Truth
+                    </a>
+                    <a href="{% url 'reports_index' project_id=project.id %}" class="btn btn-outline-secondary btn-sm fw-semibold">
+                        <i class="bi bi-file-earmark-pdf me-1"></i>Reports & Export
+                    </a>
+                    <a href="{% url 'project_edit' project_id=project.id %}" class="btn btn-light btn-sm border" title="Edit Settings">
+                        <i class="bi bi-gear"></i>
+                    </a>
+                </div>
+            </div>
+
+            <hr class="my-3">
+
+            <!-- Summary KPI Strip -->
+            <div class="row g-2 text-center">
+                <div class="col-6 col-md-2">
+                    <div class="p-2 border rounded bg-light">
+                        <div class="fs-5 fw-bold text-dark">{{ project.parcel_count }}</div>
+                        <div class="text-muted" style="font-size: 0.72rem;">Candidate Parcels</div>
+                    </div>
+                </div>
+                <div class="col-6 col-md-2">
+                    <div class="p-2 border rounded bg-light">
+                        <div class="fs-5 fw-bold text-dark">{{ project.building_count }}</div>
+                        <div class="text-muted" style="font-size: 0.72rem;">Buildings Identified</div>
+                    </div>
+                </div>
+                <div class="col-6 col-md-2">
+                    <div class="p-2 border rounded bg-light">
+                        <div class="fs-5 fw-bold text-dark">{{ project.road_count }}</div>
+                        <div class="text-muted" style="font-size: 0.72rem;">Road Segments</div>
+                    </div>
+                </div>
+                <div class="col-6 col-md-2">
+                    <div class="p-2 border rounded bg-light">
+                        <div class="fs-5 fw-bold text-dark">{{ project.dataset_count }}</div>
+                        <div class="text-muted" style="font-size: 0.72rem;">Drone Datasets</div>
+                    </div>
+                </div>
+                <div class="col-6 col-md-2">
+                    <div class="p-2 border rounded bg-light">
+                        <div class="fs-5 fw-bold {% if project.validation_error_count > 0 %}text-danger{% else %}text-success{% endif %}">
+                            {{ project.validation_error_count }}
+                        </div>
+                        <div class="text-muted" style="font-size: 0.72rem;">Topology Errors</div>
+                    </div>
+                </div>
+                <div class="col-6 col-md-2">
+                    <div class="p-2 border rounded bg-light">
+                        <div class="fs-5 fw-bold text-dark">{{ project.ground_truth_records.count }}</div>
+                        <div class="text-muted" style="font-size: 0.72rem;">GNSS Benchmarks</div>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <!-- Tabs Navigation -->
+    <ul class="nav nav-tabs mb-3" id="projectTab" role="tablist">
+        <li class="nav-item">
+            <button class="nav-link active fw-semibold" id="datasets-tab" data-bs-toggle="tab" data-bs-target="#datasets-pane" type="button">
+                <i class="bi bi-cloud-arrow-up me-1"></i>Datasets ({{ datasets.count }})
+            </button>
+        </li>
+        <li class="nav-item">
+            <button class="nav-link fw-semibold" id="parcels-tab" data-bs-toggle="tab" data-bs-target="#parcels-pane" type="button">
+                <i class="bi bi-bounding-box me-1"></i>Candidate Parcels ({{ project.parcel_count }})
+            </button>
+        </li>
+        <li class="nav-item">
+            <button class="nav-link fw-semibold" id="buildings-tab" data-bs-toggle="tab" data-bs-target="#buildings-pane" type="button">
+                <i class="bi bi-buildings me-1"></i>Buildings ({{ project.building_count }})
+            </button>
+        </li>
+        <li class="nav-item">
+            <button class="nav-link fw-semibold" id="validation-tab" data-bs-toggle="tab" data-bs-target="#validation-pane" type="button">
+                <i class="bi bi-exclamation-octagon me-1 text-danger"></i>Validation ({{ validation_issues.count }})
+            </button>
+        </li>
+        <li class="nav-item">
+            <button class="nav-link fw-semibold" id="jobs-tab" data-bs-toggle="tab" data-bs-target="#jobs-pane" type="button">
+                <i class="bi bi-cpu me-1"></i>Processing History
+            </button>
+        </li>
+    </ul>
+
+    <!-- Tab Panes -->
+    <div class="tab-content" id="projectTabContent">
+        <!-- Tab 1: Datasets -->
+        <div class="tab-pane fade show active" id="datasets-pane" role="tabpanel">
+            <div class="card border-0 shadow-sm rounded-3">
+                <div class="card-header bg-white border-bottom py-3 d-flex justify-content-between align-items-center">
+                    <h6 class="fw-bold mb-0 text-dark">Drone Imagery & Survey Layers</h6>
+                    <a href="{% url 'dataset_upload' %}?project={{ project.id }}" class="btn btn-sm btn-primary">
+                        <i class="bi bi-upload me-1"></i>Upload Layer
+                    </a>
+                </div>
+                <div class="card-body p-0">
+                    <div class="table-responsive">
+                        <table class="table custom-table mb-0">
+                            <thead>
+                                <tr>
+                                    <th>Dataset Name</th>
+                                    <th>Type</th>
+                                    <th>Format</th>
+                                    <th>Resolution</th>
+                                    <th>Dimensions</th>
+                                    <th>File Size</th>
+                                    <th>Status</th>
+                                    <th>Actions</th>
+                                </tr>
+                            </thead>
+                            <tbody>
+                                {% for d in datasets %}
+                                <tr>
+                                    <td>
+                                        <a href="{% url 'dataset_detail' dataset_id=d.id %}" class="fw-bold text-dark text-decoration-none">
+                                            {{ d.name }}
+                                        </a>
+                                    </td>
+                                    <td><span class="badge bg-light text-dark border">{{ d.get_dataset_type_display }}</span></td>
+                                    <td><span class="badge bg-secondary-subtle text-secondary">{{ d.file_format }}</span></td>
+                                    <td>{{ d.resolution_x|default:"N/A" }} m/px</td>
+                                    <td>{{ d.raster_width|default:"—" }} &times; {{ d.raster_height|default:"—" }}</td>
+                                    <td>{{ d.file_size_display }}</td>
+                                    <td><span class="badge bg-success-subtle text-success border">{{ d.get_status_display }}</span></td>
+                                    <td>
+                                        <a href="{% url 'dataset_detail' dataset_id=d.id %}" class="btn btn-sm btn-outline-secondary">
+                                            <i class="bi bi-eye"></i> Details
+                                        </a>
+                                    </td>
+                                </tr>
+                                {% empty %}
+                                <tr>
+                                    <td colspan="8" class="text-center py-4 text-muted">
+                                        No drone datasets uploaded for this project yet.
+                                    </td>
+                                </tr>
+                                {% endfor %}
+                            </tbody>
+                        </table>
+                    </div>
+                </div>
+            </div>
+        </div>
+
+        <!-- Tab 2: Parcels -->
+        <div class="tab-pane fade" id="parcels-pane" role="tabpanel">
+            <div class="card border-0 shadow-sm rounded-3">
+                <div class="card-header bg-white border-bottom py-3 d-flex justify-content-between align-items-center">
+                    <h6 class="fw-bold mb-0 text-dark">Preliminary Candidate Parcels</h6>
+                    <a href="{% url 'parcel_list' project_id=project.id %}" class="btn btn-sm btn-outline-primary">
+                        View Full Register ({{ project.parcel_count }})
+                    </a>
+                </div>
+                <div class="card-body p-0">
+                    <div class="table-responsive">
+                        <table class="table custom-table mb-0">
+                            <thead>
+                                <tr>
+                                    <th>Parcel ID</th>
+                                    <th>Land Use</th>
+                                    <th>Projected Area (m²)</th>
+                                    <th>Perimeter (m)</th>
+                                    <th>Buildings</th>
+                                    <th>AI Confidence</th>
+                                    <th>Verification Status</th>
+                                    <th>Actions</th>
+                                </tr>
+                            </thead>
+                            <tbody>
+                                {% for p in parcels %}
+                                <tr>
+                                    <td>
+                                        <a href="{% url 'parcel_detail' parcel_id=p.id %}" class="fw-bold text-dark text-decoration-none">
+                                            {{ p.parcel_number }}
+                                        </a>
+                                    </td>
+                                    <td><span class="badge bg-light text-dark border">{{ p.get_land_use_display }}</span></td>
+                                    <td><strong>{{ p.area_sqm|floatformat:1 }}</strong></td>
+                                    <td>{{ p.perimeter_m|floatformat:1 }}</td>
+                                    <td><span class="badge bg-light text-dark border">{{ p.building_count }}</span></td>
+                                    <td><small>{{ p.confidence_score }}</small></td>
+                                    <td>
+                                        <span class="badge {% if p.verification_status == 'VERIFIED' %}bg-success{% elif p.verification_status == 'REQUIRES_CORRECTION' %}bg-danger{% else %}bg-warning text-dark{% endif %}">
+                                            {{ p.get_verification_status_display }}
+                                        </span>
+                                    </td>
+                                    <td>
+                                        <a href="{% url 'parcel_detail' parcel_id=p.id %}" class="btn btn-sm btn-outline-secondary">
+                                            <i class="bi bi-eye"></i>
+                                        </a>
+                                    </td>
+                                </tr>
+                                {% empty %}
+                                <tr>
+                                    <td colspan="8" class="text-center py-4 text-muted">
+                                        No parcels extracted yet. Execute AI extraction to generate preliminary boundaries.
+                                    </td>
+                                </tr>
+                                {% endfor %}
+                            </tbody>
+                        </table>
+                    </div>
+                </div>
+            </div>
+        </div>
+
+        <!-- Tab 3: Buildings -->
+        <div class="tab-pane fade" id="buildings-pane" role="tabpanel">
+            <div class="card border-0 shadow-sm rounded-3">
+                <div class="card-header bg-white border-bottom py-3">
+                    <h6 class="fw-bold mb-0 text-dark">Building Footprints Extracted</h6>
+                </div>
+                <div class="card-body p-0">
+                    <div class="table-responsive">
+                        <table class="table custom-table mb-0">
+                            <thead>
+                                <tr>
+                                    <th>Building ID</th>
+                                    <th>Associated Parcel</th>
+                                    <th>Area (m²)</th>
+                                    <th>Classification</th>
+                                    <th>Detection Confidence</th>
+                                </tr>
+                            </thead>
+                            <tbody>
+                                {% for b in buildings %}
+                                <tr>
+                                    <td><strong>{{ b.building_id }}</strong></td>
+                                    <td>
+                                        {% if b.parcel %}
+                                            <a href="{% url 'parcel_detail' parcel_id=b.parcel.id %}" class="text-decoration-none">
+                                                {{ b.parcel.parcel_number }}
+                                            </a>
+                                        {% else %}
+                                            <span class="text-muted">Unassigned</span>
+                                        {% endif %}
+                                    </td>
+                                    <td>{{ b.area_sqm|floatformat:1 }}</td>
+                                    <td><span class="badge bg-light text-dark border">{{ b.building_type }}</span></td>
+                                    <td><small>{{ b.confidence_score }}</small></td>
+                                </tr>
+                                {% empty %}
+                                <tr>
+                                    <td colspan="5" class="text-center py-4 text-muted">No buildings extracted yet.</td>
+                                </tr>
+                                {% endfor %}
+                            </tbody>
+                        </table>
+                    </div>
+                </div>
+            </div>
+        </div>
+
+        <!-- Tab 4: Validation -->
+        <div class="tab-pane fade" id="validation-pane" role="tabpanel">
+            <div class="card border-0 shadow-sm rounded-3">
+                <div class="card-header bg-white border-bottom py-3 d-flex justify-content-between align-items-center">
+                    <h6 class="fw-bold mb-0 text-dark">Topology Issues Requiring Review</h6>
+                    <a href="{% url 'validation_dashboard' project_id=project.id %}" class="btn btn-sm btn-outline-warning text-dark">
+                        Open Validation Center
+                    </a>
+                </div>
+                <div class="card-body p-0">
+                    <div class="table-responsive">
+                        <table class="table custom-table mb-0">
+                            <thead>
+                                <tr>
+                                    <th>Issue Type</th>
+                                    <th>Parcel</th>
+                                    <th>Severity</th>
+                                    <th>Description</th>
+                                    <th>Error Area</th>
+                                </tr>
+                            </thead>
+                            <tbody>
+                                {% for v in validation_issues %}
+                                <tr>
+                                    <td><strong>{{ v.get_issue_type_display }}</strong></td>
+                                    <td>{{ v.parcel.parcel_number|default:"Global Gap" }}</td>
+                                    <td>
+                                        <span class="badge {% if v.severity == 'CRITICAL' %}bg-danger{% elif v.severity == 'WARNING' %}bg-warning text-dark{% else %}bg-info{% endif %}">
+                                            {{ v.severity }}
+                                        </span>
+                                    </td>
+                                    <td><small>{{ v.description }}</small></td>
+                                    <td>{{ v.error_area_sqm|floatformat:1 }} m²</td>
+                                </tr>
+                                {% empty %}
+                                <tr>
+                                    <td colspan="5" class="text-center py-4 text-success">
+                                        <i class="bi bi-check-circle-fill me-1"></i>No open topology issues detected!
+                                    </td>
+                                </tr>
+                                {% endfor %}
+                            </tbody>
+                        </table>
+                    </div>
+                </div>
+            </div>
+        </div>
+
+        <!-- Tab 5: Processing Jobs -->
+        <div class="tab-pane fade" id="jobs-pane" role="tabpanel">
+            <div class="card border-0 shadow-sm rounded-3">
+                <div class="card-header bg-white border-bottom py-3">
+                    <h6 class="fw-bold mb-0 text-dark">Processing Pipeline Executions</h6>
+                </div>
+                <div class="card-body p-0">
+                    <div class="table-responsive">
+                        <table class="table custom-table mb-0">
+                            <thead>
+                                <tr>
+                                    <th>Job ID</th>
+                                    <th>Job Type</th>
+                                    <th>Status</th>
+                                    <th>Progress</th>
+                                    <th>Started</th>
+                                    <th>Completed</th>
+                                </tr>
+                            </thead>
+                            <tbody>
+                                {% for j in recent_jobs %}
+                                <tr>
+                                    <td><code>#{{ j.id }}</code></td>
+                                    <td><strong>{{ j.get_job_type_display }}</strong></td>
+                                    <td>
+                                        <span class="badge {% if j.status == 'COMPLETED' %}bg-success{% elif j.status == 'RUNNING' %}bg-primary{% elif j.status == 'FAILED' %}bg-danger{% else %}bg-secondary{% endif %}">
+                                            {{ j.get_status_display }}
+                                        </span>
+                                    </td>
+                                    <td>{{ j.progress_percent }}%</td>
+                                    <td><small>{{ j.started_at|date:"d-M H:i:s"|default:"—" }}</small></td>
+                                    <td><small>{{ j.completed_at|date:"d-M H:i:s"|default:"—" }}</small></td>
+                                </tr>
+                                {% empty %}
+                                <tr>
+                                    <td colspan="6" class="text-center py-4 text-muted">No pipeline jobs executed yet.</td>
+                                </tr>
+                                {% endfor %}
+                            </tbody>
+                        </table>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </div>
+</div>
+{% endblock %}
+

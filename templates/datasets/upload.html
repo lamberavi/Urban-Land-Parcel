@@ -1,0 +1,159 @@
+{% extends 'base.html' %}
+
+{% block title %}Upload Drone Imagery - UrbanCadastral AI{% endblock %}
+
+{% block content %}
+<div class="container-fluid p-0">
+    <div class="row justify-content-center">
+        <div class="col-lg-8">
+            <div class="card border-0 shadow-sm rounded-3">
+                <div class="card-header bg-white border-bottom py-3 d-flex justify-content-between align-items-center">
+                    <h5 class="fw-bold mb-0 text-dark">
+                        <i class="bi bi-cloud-arrow-up text-primary me-2"></i>Upload Drone Imagery & Survey Dataset
+                    </h5>
+                    <a href="{% url 'dataset_list' %}" class="btn btn-outline-secondary btn-sm">Cancel</a>
+                </div>
+                <div class="card-body p-4">
+                    <form method="post" enctype="multipart/form-data" id="uploadForm">
+                        {% csrf_token %}
+
+                        <div class="row mb-3">
+                            <div class="col-md-6">
+                                <label class="form-label small fw-semibold">Target Mapping Project *</label>
+                                {{ form.project }}
+                            </div>
+                            <div class="col-md-6">
+                                <label class="form-label small fw-semibold">Dataset Type *</label>
+                                {{ form.dataset_type }}
+                            </div>
+                        </div>
+
+                        <div class="mb-3">
+                            <label class="form-label small fw-semibold">Dataset Identifier / Name *</label>
+                            {{ form.name }}
+                        </div>
+
+                        <!-- Drag and Drop Box -->
+                        <div class="mb-4">
+                            <label class="form-label small fw-semibold">Upload File (GeoTIFF, Shapefile ZIP, GeoJSON, CSV, GPKG) *</label>
+                            <div class="border border-2 border-dashed rounded-3 p-4 text-center bg-light" id="dropZone" style="cursor: pointer;">
+                                <i class="bi bi-file-earmark-arrow-up display-4 text-primary opacity-75"></i>
+                                <h6 class="fw-semibold mt-2 mb-1">Click to select or drag and drop raster/vector archive here</h6>
+                                <p class="text-muted small mb-2">Supported: .tif, .tiff, .jpg, .png, .geojson, .zip (Shapefile), .gpkg, .csv</p>
+                                <span class="badge bg-secondary">Max size: 250 MB</span>
+                                <div class="mt-3" style="display: none;">
+                                    {{ form.file }}
+                                </div>
+                                <div id="selectedFileName" class="mt-2 fw-bold text-success" style="display: none;"></div>
+                            </div>
+                        </div>
+
+                        <!-- Progress Bar (hidden initially) -->
+                        <div id="uploadProgressContainer" class="mb-4" style="display: none;">
+                            <div class="d-flex justify-content-between align-items-center small mb-1">
+                                <span>Uploading & Extracting Metadata...</span>
+                                <span id="progressPercent">0%</span>
+                            </div>
+                            <div class="progress" style="height: 8px;">
+                                <div id="uploadProgressBar" class="progress-bar progress-bar-striped progress-bar-animated bg-primary" role="progressbar" style="width: 0%;"></div>
+                            </div>
+                        </div>
+
+                        <div class="p-3 bg-light rounded small text-muted mb-4">
+                            <strong><i class="bi bi-shield-check text-success me-1"></i>Automated Metadata Extraction:</strong>
+                            Upon upload, the system automatically detects Coordinate Reference System (CRS), raster dimensions, spatial resolution (GSD), geographic extents in WGS84, and band profiles via Rasterio and GDAL.
+                        </div>
+
+                        <div class="d-flex justify-content-end gap-2">
+                            <a href="{% url 'dataset_list' %}" class="btn btn-outline-secondary px-4">Cancel</a>
+                            <button type="submit" id="submitBtn" class="btn btn-primary px-4 fw-semibold">
+                                <i class="bi bi-upload me-1"></i>Upload & Process
+                            </button>
+                        </div>
+                    </form>
+                </div>
+            </div>
+        </div>
+    </div>
+</div>
+{% endblock %}
+
+{% block extra_js %}
+<script>
+document.addEventListener('DOMContentLoaded', () => {
+    const dropZone = document.getElementById('dropZone');
+    const fileInput = document.getElementById('datasetFileInput');
+    const fileNameDisplay = document.getElementById('selectedFileName');
+    const form = document.getElementById('uploadForm');
+    const progressContainer = document.getElementById('uploadProgressContainer');
+    const progressBar = document.getElementById('uploadProgressBar');
+    const progressPercent = document.getElementById('progressPercent');
+    const submitBtn = document.getElementById('submitBtn');
+
+    dropZone.addEventListener('click', () => fileInput.click());
+
+    fileInput.addEventListener('change', () => {
+        if (fileInput.files.length > 0) {
+            const f = fileInput.files[0];
+            fileNameDisplay.innerHTML = `<i class="bi bi-check-circle-fill me-1"></i> Selected: ${f.name} (${(f.size / (1024*1024)).toFixed(1)} MB)`;
+            fileNameDisplay.style.display = 'block';
+
+            // Auto-fill dataset name if empty
+            const nameField = document.getElementById('id_name');
+            if (nameField && !nameField.value) {
+                nameField.value = f.name;
+            }
+        }
+    });
+
+    ['dragenter', 'dragover'].forEach(eventName => {
+        dropZone.addEventListener(eventName, (e) => {
+            e.preventDefault();
+            e.stopPropagation();
+            dropZone.classList.add('border-primary', 'bg-white');
+        }, false);
+    });
+
+    ['dragleave', 'drop'].forEach(eventName => {
+        dropZone.addEventListener(eventName, (e) => {
+            e.preventDefault();
+            e.stopPropagation();
+            dropZone.classList.remove('border-primary', 'bg-white');
+        }, false);
+    });
+
+    dropZone.addEventListener('drop', (e) => {
+        const dt = e.dataTransfer;
+        const files = dt.files;
+        if (files.length > 0) {
+            fileInput.files = files;
+            const f = files[0];
+            fileNameDisplay.innerHTML = `<i class="bi bi-check-circle-fill me-1"></i> Selected: ${f.name} (${(f.size / (1024*1024)).toFixed(1)} MB)`;
+            fileNameDisplay.style.display = 'block';
+            const nameField = document.getElementById('id_name');
+            if (nameField && !nameField.value) {
+                nameField.value = f.name;
+            }
+        }
+    });
+
+    form.addEventListener('submit', () => {
+        if (fileInput.files.length > 0) {
+            progressContainer.style.display = 'block';
+            submitBtn.disabled = true;
+            submitBtn.innerHTML = `<span class="spinner-border spinner-border-sm me-2" role="status" aria-hidden="true"></span>Uploading...`;
+            
+            // Simulated upload animation for feedback
+            let progress = 10;
+            const interval = setInterval(() => {
+                progress += Math.floor(Math.random() * 15) + 5;
+                if (progress > 90) progress = 90;
+                progressBar.style.width = progress + '%';
+                progressPercent.innerText = progress + '%';
+            }, 300);
+        }
+    });
+});
+</script>
+{% endblock %}
+

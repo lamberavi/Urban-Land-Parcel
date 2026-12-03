@@ -1,0 +1,150 @@
+{% extends 'base.html' %}
+
+{% block title %}{{ dataset.name }} - UrbanCadastral AI{% endblock %}
+
+{% block content %}
+<div class="container-fluid p-0">
+    <nav class="breadcrumb-custom">
+        <a href="{% url 'dashboard' %}">Dashboard</a> /
+        <a href="{% url 'dataset_list' %}">Datasets</a> /
+        <span class="text-dark fw-semibold">{{ dataset.name }}</span>
+    </nav>
+
+    <div class="row">
+        <div class="col-lg-5 mb-4">
+            <!-- Thumbnail Preview -->
+            <div class="card border-0 shadow-sm rounded-3 mb-4">
+                <div class="card-header bg-white border-bottom py-3">
+                    <h6 class="fw-bold mb-0 text-dark"><i class="bi bi-image me-2 text-primary"></i>Raster / Layer Preview</h6>
+                </div>
+                <div class="card-body p-3 text-center bg-light">
+                    {% if dataset.preview_image %}
+                        <img src="{{ dataset.preview_image.url }}" alt="{{ dataset.name }}" class="img-fluid rounded border shadow-sm" style="max-height: 340px;">
+                    {% else %}
+                        <div class="py-5 text-muted">
+                            <i class="bi bi-file-earmark-binary display-2 opacity-50"></i>
+                            <p class="mt-2 mb-0">No visual raster thumbnail available.</p>
+                        </div>
+                    {% endif %}
+                </div>
+                <div class="card-footer bg-white border-top d-flex justify-content-between align-items-center">
+                    <span class="small text-muted">{{ dataset.file_format }} &bull; {{ dataset.file_size_display }}</span>
+                    {% if dataset.file %}
+                    <a href="{{ dataset.file.url }}" class="btn btn-sm btn-outline-primary" download>
+                        <i class="bi bi-download me-1"></i>Download Raw File
+                    </a>
+                    {% endif %}
+                </div>
+            </div>
+
+            <!-- Tiling & Preprocessing Trigger -->
+            <div class="card border-0 shadow-sm rounded-3">
+                <div class="card-header bg-white border-bottom py-3">
+                    <h6 class="fw-bold mb-0 text-dark"><i class="bi bi-grid-3x3 me-2 text-info"></i>Preprocessing & Tiling</h6>
+                </div>
+                <div class="card-body p-3">
+                    <p class="small text-muted mb-3">
+                        Slice high-resolution raster into 512x512 tiles with preserved georeferencing and contrast enhancement for the Deep Learning engine.
+                    </p>
+                    {% if dataset.tile_directory %}
+                        <div class="alert alert-success small mb-3">
+                            <i class="bi bi-check-circle-fill me-1"></i> Tiling active: <code>{{ dataset.tile_directory }}</code>
+                        </div>
+                    {% endif %}
+                    <form method="post" action="{% url 'dataset_preprocess' dataset_id=dataset.id %}">
+                        {% csrf_token %}
+                        <button type="submit" class="btn btn-outline-primary btn-sm w-100 fw-semibold">
+                            <i class="bi bi-lightning-charge me-1"></i>Execute 512x512 Tiling
+                        </button>
+                    </form>
+                </div>
+            </div>
+        </div>
+
+        <div class="col-lg-7">
+            <!-- Metadata Card -->
+            <div class="card border-0 shadow-sm rounded-3 mb-4">
+                <div class="card-header bg-white border-bottom py-3 d-flex justify-content-between align-items-center">
+                    <h6 class="fw-bold mb-0 text-dark"><i class="bi bi-info-circle me-2 text-primary"></i>Geospatial Metadata</h6>
+                    <span class="badge {% if dataset.status == 'PROCESSED' %}bg-success{% elif dataset.status == 'PREPROCESSED' %}bg-info{% elif dataset.status == 'ERROR' %}bg-danger{% else %}bg-secondary{% endif %}">
+                        {{ dataset.get_status_display }}
+                    </span>
+                </div>
+                <div class="card-body p-4">
+                    <div class="row g-3 mb-3">
+                        <div class="col-md-6">
+                            <label class="text-muted small">Associated Project</label>
+                            <div class="fw-semibold">
+                                <a href="{% url 'project_detail' project_id=dataset.project.id %}" class="text-decoration-none">
+                                    {{ dataset.project.name }}
+                                </a>
+                            </div>
+                        </div>
+                        <div class="col-md-6">
+                            <label class="text-muted small">Dataset Classification</label>
+                            <div class="fw-semibold">{{ dataset.get_dataset_type_display }}</div>
+                        </div>
+                    </div>
+
+                    <div class="row g-3 mb-3">
+                        <div class="col-md-6">
+                            <label class="text-muted small">Coordinate Reference System (CRS)</label>
+                            <div><code>{{ dataset.crs|default:"EPSG:4326" }}</code></div>
+                        </div>
+                        <div class="col-md-6">
+                            <label class="text-muted small">Ground Sampling Distance (GSD) / Resolution</label>
+                            <div class="fw-semibold">{{ dataset.resolution_x|default:"N/A" }} &times; {{ dataset.resolution_y|default:"N/A" }} m/pixel</div>
+                        </div>
+                    </div>
+
+                    <div class="row g-3 mb-3">
+                        <div class="col-md-6">
+                            <label class="text-muted small">Raster Dimensions</label>
+                            <div class="fw-semibold">{{ dataset.raster_width|default:"—" }} W &times; {{ dataset.raster_height|default:"—" }} H pixels</div>
+                        </div>
+                        <div class="col-md-6">
+                            <label class="text-muted small">Band Profile</label>
+                            <div class="fw-semibold">{{ dataset.num_bands|default:"3" }} Bands (RGB/NIR)</div>
+                        </div>
+                    </div>
+
+                    <div class="mb-3">
+                        <label class="text-muted small">Geographic Extents (WGS84 EPSG:4326 Bounding Box)</label>
+                        <div class="p-3 bg-light rounded font-monospace small">
+                            <div><strong>Min Longitude (X):</strong> {{ dataset.extent_min_x|default:"N/A" }}</div>
+                            <div><strong>Min Latitude (Y):</strong> {{ dataset.extent_min_y|default:"N/A" }}</div>
+                            <div><strong>Max Longitude (X):</strong> {{ dataset.extent_max_x|default:"N/A" }}</div>
+                            <div><strong>Max Latitude (Y):</strong> {{ dataset.extent_max_y|default:"N/A" }}</div>
+                        </div>
+                    </div>
+
+                    {% if dataset.error_message %}
+                    <div class="alert alert-danger small mb-0">
+                        <strong>Error Details:</strong> {{ dataset.error_message }}
+                    </div>
+                    {% endif %}
+                </div>
+            </div>
+
+            <!-- Quick Actions -->
+            <div class="card border-0 shadow-sm rounded-3">
+                <div class="card-body p-4 d-flex justify-content-between align-items-center">
+                    <div>
+                        <h6 class="fw-bold mb-1">Process Features With AI</h6>
+                        <p class="text-muted small mb-0">Extract building footprints, roads, land-use, and candidate parcels from this dataset.</p>
+                    </div>
+                    <div class="d-flex gap-2">
+                        <a href="{% url 'ai_extraction' project_id=dataset.project_id %}" class="btn btn-primary btn-sm fw-semibold">
+                            <i class="bi bi-cpu me-1"></i>Start AI Extraction
+                        </a>
+                        <a href="{% url 'dataset_delete' dataset_id=dataset.id %}" class="btn btn-outline-danger btn-sm">
+                            <i class="bi bi-trash"></i>
+                        </a>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </div>
+</div>
+{% endblock %}
+

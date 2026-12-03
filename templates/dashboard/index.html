@@ -1,0 +1,502 @@
+{% extends 'base.html' %}
+
+{% block title %}Dashboard - UrbanCadastral AI{% endblock %}
+
+{% block content %}
+<div class="container-fluid p-0">
+    <!-- Statutory Non-Title Disclaimer -->
+    <div class="disclaimer-banner">
+        <i class="bi bi-exclamation-triangle-fill fs-5"></i>
+        <div>
+            <strong>Preliminary AI Cadastral Data:</strong> All AI-generated parcel boundaries, building footprints, and road corridors are preliminary candidates. Never present inferred boundaries as legally established ownership boundaries. Boundaries must undergo field ground-truthing and DoLR / Revenue authority approval.
+        </div>
+    </div>
+
+    <!-- Header Actions & Demo Dataset Loader -->
+    <div class="d-flex flex-wrap justify-content-between align-items-center mb-4 gap-2">
+        <div>
+            <h4 class="fw-bold mb-1 text-dark">Cadastral Intelligence Overview</h4>
+            <p class="text-muted small mb-0">{{ APP_DEPARTMENT }} | Operational Analytics</p>
+        </div>
+        <div class="d-flex align-items-center gap-2">
+            {% if user.is_admin_role %}
+            <form method="post" action="{% url 'load_demo_dataset' %}" class="d-inline" onsubmit="return confirm('Load official demonstration cadastral survey dataset (Varanasi Ward 12)?');">
+                {% csrf_token %}
+                <button type="submit" class="btn btn-outline-primary btn-sm fw-semibold shadow-sm">
+                    <i class="bi bi-magic me-1"></i>Load Demo Cadastral Dataset
+                </button>
+            </form>
+            {% endif %}
+            <a href="{% url 'project_create' %}" class="btn btn-primary btn-sm fw-semibold shadow-sm">
+                <i class="bi bi-plus-lg me-1"></i>New Mapping Project
+            </a>
+            <a href="{% url 'dataset_upload' %}" class="btn btn-secondary btn-sm fw-semibold shadow-sm">
+                <i class="bi bi-upload me-1"></i>Upload Drone Imagery
+            </a>
+        </div>
+    </div>
+
+    <!-- Role-Specific Operational Workspace Banner -->
+    <div class="alert alert-light border shadow-sm rounded-3 py-2 px-3 mb-4 d-flex flex-wrap justify-content-between align-items-center gap-2">
+        <div class="d-flex align-items-center gap-2">
+            {% if user.role == 'ADMIN' or user.is_superuser %}
+                <span class="badge bg-danger-subtle text-danger border border-danger-subtle px-2 py-1"><i class="bi bi-shield-lock-fill me-1"></i>Administrator Console</span>
+                <span class="small text-muted">Full administrative governance: user provisioning, system logs, validation sign-off, and report auditing.</span>
+            {% elif user.role == 'SURVEYOR' %}
+                <span class="badge bg-primary-subtle text-primary border border-primary-subtle px-2 py-1"><i class="bi bi-geo-alt-fill me-1"></i>Field Cadastral Workspace</span>
+                <span class="small text-muted">Assigned field tasks: upload high-resolution drone orthophotos, ingest GNSS benchmarks, and initiate AI parcel segmentation.</span>
+            {% elif user.role == 'GIS_OFFICER' %}
+                <span class="badge bg-success-subtle text-success border border-success-subtle px-2 py-1"><i class="bi bi-map-fill me-1"></i>GIS Verification Desk</span>
+                <span class="small text-muted">Quality assurance desk: topological overlap/gap resolution, parcel boundary vertex adjustment, and cadastral report certification.</span>
+            {% endif %}
+        </div>
+        <div class="small text-muted">
+            Logged in as: <strong class="text-dark">{{ user.get_full_name|default:user.username }}</strong> &bull; <span class="badge bg-light text-dark border">{{ user.badge_number|default:"NLRMP-AUTH" }}</span>
+        </div>
+    </div>
+
+    <!-- 8 Dynamic Metric Cards -->
+    <div class="row g-3 mb-4">
+        <!-- Metric 1: Projects -->
+        <div class="col-sm-6 col-lg-3">
+            <div class="stat-card">
+                <div class="d-flex justify-content-between align-items-start">
+                    <div>
+                        <div class="stat-val">{{ metrics.total_projects }}</div>
+                        <div class="stat-label">Total Mapping Projects</div>
+                    </div>
+                    <div class="stat-icon-wrapper" style="background-color: #EEF2FF; color: #4F46E5;">
+                        <i class="bi bi-folder2-open"></i>
+                    </div>
+                </div>
+            </div>
+        </div>
+
+        <!-- Metric 2: Datasets -->
+        <div class="col-sm-6 col-lg-3">
+            <div class="stat-card">
+                <div class="d-flex justify-content-between align-items-start">
+                    <div>
+                        <div class="stat-val">{{ metrics.uploaded_datasets }}</div>
+                        <div class="stat-label">Uploaded Drone Datasets</div>
+                    </div>
+                    <div class="stat-icon-wrapper" style="background-color: #F0FDF4; color: #16A34A;">
+                        <i class="bi bi-cloud-arrow-up"></i>
+                    </div>
+                </div>
+            </div>
+        </div>
+
+        <!-- Metric 3: Extracted Parcels -->
+        <div class="col-sm-6 col-lg-3">
+            <div class="stat-card">
+                <div class="d-flex justify-content-between align-items-start">
+                    <div>
+                        <div class="stat-val">{{ metrics.total_parcels }}</div>
+                        <div class="stat-label">Extracted Parcels ({{ metrics.total_area_ha }} Ha)</div>
+                    </div>
+                    <div class="stat-icon-wrapper" style="background-color: #EFF6FF; color: #2563EB;">
+                        <i class="bi bi-bounding-box"></i>
+                    </div>
+                </div>
+            </div>
+        </div>
+
+        <!-- Metric 4: Buildings -->
+        <div class="col-sm-6 col-lg-3">
+            <div class="stat-card">
+                <div class="d-flex justify-content-between align-items-start">
+                    <div>
+                        <div class="stat-val">{{ metrics.total_buildings }}</div>
+                        <div class="stat-label">Buildings Identified</div>
+                    </div>
+                    <div class="stat-icon-wrapper" style="background-color: #FEF3C7; color: #D97706;">
+                        <i class="bi bi-buildings"></i>
+                    </div>
+                </div>
+            </div>
+        </div>
+
+        <!-- Metric 5: Roads -->
+        <div class="col-sm-6 col-lg-3">
+            <div class="stat-card">
+                <div class="d-flex justify-content-between align-items-start">
+                    <div>
+                        <div class="stat-val">{{ metrics.total_roads }}</div>
+                        <div class="stat-label">Roads & Corridors</div>
+                    </div>
+                    <div class="stat-icon-wrapper" style="background-color: #F1F5F9; color: #475569;">
+                        <i class="bi bi-signpost-split"></i>
+                    </div>
+                </div>
+            </div>
+        </div>
+
+        <!-- Metric 6: Land Use Categories -->
+        <div class="col-sm-6 col-lg-3">
+            <div class="stat-card">
+                <div class="d-flex justify-content-between align-items-start">
+                    <div>
+                        <div class="stat-val">{{ metrics.land_use_categories }}</div>
+                        <div class="stat-label">Land-Use Categories</div>
+                    </div>
+                    <div class="stat-icon-wrapper" style="background-color: #ECFDF5; color: #059669;">
+                        <i class="bi bi-pie-chart"></i>
+                    </div>
+                </div>
+            </div>
+        </div>
+
+        <!-- Metric 7: Pending Verification -->
+        <div class="col-sm-6 col-lg-3">
+            <div class="stat-card">
+                <div class="d-flex justify-content-between align-items-start">
+                    <div>
+                        <div class="stat-val text-warning">{{ metrics.pending_verification }}</div>
+                        <div class="stat-label">Pending Field Verification</div>
+                    </div>
+                    <div class="stat-icon-wrapper" style="background-color: #FFFBEB; color: #B45309;">
+                        <i class="bi bi-clock-history"></i>
+                    </div>
+                </div>
+            </div>
+        </div>
+
+        <!-- Metric 8: Geometry Errors -->
+        <div class="col-sm-6 col-lg-3">
+            <div class="stat-card">
+                <div class="d-flex justify-content-between align-items-start">
+                    <div>
+                        <div class="stat-val {% if metrics.open_geometry_errors > 0 %}text-danger{% else %}text-success{% endif %}">
+                            {{ metrics.open_geometry_errors }}
+                        </div>
+                        <div class="stat-label">Open Geometry Errors</div>
+                    </div>
+                    <div class="stat-icon-wrapper" style="background-color: #FEF2F2; color: #DC2626;">
+                        <i class="bi bi-exclamation-octagon"></i>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <!-- Charts Row -->
+    <div class="row g-4 mb-4">
+        <!-- Land Use Doughnut Chart -->
+        <div class="col-lg-6">
+            <div class="card border-0 shadow-sm rounded-3 h-100">
+                <div class="card-header bg-white border-bottom py-3 d-flex justify-content-between align-items-center">
+                    <h6 class="fw-bold mb-0 text-dark"><i class="bi bi-pie-chart-fill me-2 text-primary"></i>Preliminary Land-Use Distribution</h6>
+                    <span class="badge bg-light text-muted border">Spectral Classification</span>
+                </div>
+                <div class="card-body p-4 d-flex justify-content-center align-items-center">
+                    {% if metrics.total_parcels > 0 %}
+                        <div style="position: relative; width: 100%; max-width: 380px; height: 280px;">
+                            <canvas id="landUseChart"></canvas>
+                        </div>
+                    {% else %}
+                        <div class="text-center py-5 text-muted">
+                            <i class="bi bi-pie-chart display-4 d-block mb-2 text-secondary opacity-50"></i>
+                            <p class="mb-0">No parcel land-use data available yet.</p>
+                            <small>Create a project and execute AI extraction or load demo data.</small>
+                        </div>
+                    {% endif %}
+                </div>
+            </div>
+        </div>
+
+        <!-- Verification Status Bar Chart -->
+        <div class="col-lg-6">
+            <div class="card border-0 shadow-sm rounded-3 h-100">
+                <div class="card-header bg-white border-bottom py-3 d-flex justify-content-between align-items-center">
+                    <h6 class="fw-bold mb-0 text-dark"><i class="bi bi-bar-chart-line-fill me-2 text-success"></i>Cadastral Verification Status</h6>
+                    <span class="badge bg-light text-muted border">Field Truthing</span>
+                </div>
+                <div class="card-body p-4 d-flex justify-content-center align-items-center">
+                    {% if metrics.total_parcels > 0 %}
+                        <div style="position: relative; width: 100%; height: 280px;">
+                            <canvas id="verificationStatusChart"></canvas>
+                        </div>
+                    {% else %}
+                        <div class="text-center py-5 text-muted">
+                            <i class="bi bi-bar-chart display-4 d-block mb-2 text-secondary opacity-50"></i>
+                            <p class="mb-0">No verification data available yet.</p>
+                            <small>Ground truth coordinates and parcels will appear here.</small>
+                        </div>
+                    {% endif %}
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <!-- Active Projects & Datasets Row -->
+    <div class="row g-4 mb-4">
+        <!-- Recent Projects -->
+        <div class="col-lg-7">
+            <div class="card border-0 shadow-sm rounded-3 h-100">
+                <div class="card-header bg-white border-bottom py-3 d-flex justify-content-between align-items-center">
+                    <h6 class="fw-bold mb-0 text-dark"><i class="bi bi-folder-fill me-2 text-primary"></i>Recent Mapping Projects</h6>
+                    <a href="{% url 'project_list' %}" class="small text-decoration-none fw-semibold">View All</a>
+                </div>
+                <div class="card-body p-0">
+                    <div class="table-responsive">
+                        <table class="table custom-table mb-0">
+                            <thead>
+                                <tr>
+                                    <th>Project Name</th>
+                                    <th>District / State</th>
+                                    <th>Parcels</th>
+                                    <th>Status</th>
+                                    <th>Actions</th>
+                                </tr>
+                            </thead>
+                            <tbody>
+                                {% for p in recent_projects %}
+                                <tr>
+                                    <td>
+                                        <a href="{% url 'project_detail' project_id=p.id %}" class="fw-bold text-dark text-decoration-none">
+                                            {{ p.name }}
+                                        </a>
+                                        <div class="text-muted" style="font-size: 0.72rem;">{{ p.locality }}</div>
+                                    </td>
+                                    <td>{{ p.district }}, {{ p.state }}</td>
+                                    <td><span class="badge bg-light text-dark border">{{ p.parcel_count }}</span></td>
+                                    <td>
+                                        <span class="badge bg-primary-subtle text-primary border">
+                                            {{ p.get_status_display }}
+                                        </span>
+                                    </td>
+                                    <td>
+                                        <div class="btn-group btn-group-sm">
+                                            <a href="{% url 'map_view' project_id=p.id %}" class="btn btn-outline-secondary" title="Open Web GIS Map">
+                                                <i class="bi bi-map"></i>
+                                            </a>
+                                            <a href="{% url 'ai_extraction' project_id=p.id %}" class="btn btn-outline-primary" title="AI Extraction">
+                                                <i class="bi bi-cpu"></i>
+                                            </a>
+                                        </div>
+                                    </td>
+                                </tr>
+                                {% empty %}
+                                <tr>
+                                    <td colspan="5" class="text-center py-4 text-muted">
+                                        <p class="mb-1">No cadastral mapping projects created yet.</p>
+                                        <a href="{% url 'project_create' %}" class="btn btn-sm btn-primary">Create First Project</a>
+                                    </td>
+                                </tr>
+                                {% endfor %}
+                            </tbody>
+                        </table>
+                    </div>
+                </div>
+            </div>
+        </div>
+
+        <!-- Recent Uploaded Datasets -->
+        <div class="col-lg-5">
+            <div class="card border-0 shadow-sm rounded-3 h-100">
+                <div class="card-header bg-white border-bottom py-3 d-flex justify-content-between align-items-center">
+                    <h6 class="fw-bold mb-0 text-dark"><i class="bi bi-images me-2 text-info"></i>Uploaded Drone Datasets</h6>
+                    <a href="{% url 'dataset_list' %}" class="small text-decoration-none fw-semibold">View All</a>
+                </div>
+                <div class="card-body p-0">
+                    <div class="table-responsive">
+                        <table class="table custom-table mb-0">
+                            <thead>
+                                <tr>
+                                    <th>Dataset</th>
+                                    <th>Type</th>
+                                    <th>Format</th>
+                                    <th>Size</th>
+                                </tr>
+                            </thead>
+                            <tbody>
+                                {% for d in recent_datasets %}
+                                <tr>
+                                    <td>
+                                        <a href="{% url 'dataset_detail' dataset_id=d.id %}" class="fw-semibold text-dark text-decoration-none">
+                                            {{ d.name|truncatechars:20 }}
+                                        </a>
+                                        <div class="text-muted" style="font-size: 0.7rem;">{{ d.project.name|truncatechars:18 }}</div>
+                                    </td>
+                                    <td><span class="badge bg-light text-dark border" style="font-size: 0.68rem;">{{ d.get_dataset_type_display }}</span></td>
+                                    <td><span class="badge bg-secondary-subtle text-secondary" style="font-size: 0.68rem;">{{ d.file_format }}</span></td>
+                                    <td class="text-muted small">{{ d.file_size_display }}</td>
+                                </tr>
+                                {% empty %}
+                                <tr>
+                                    <td colspan="4" class="text-center py-4 text-muted">
+                                        No datasets uploaded. <br/>
+                                        <a href="{% url 'dataset_upload' %}" class="btn btn-sm btn-outline-primary mt-2">Upload GeoTIFF</a>
+                                    </td>
+                                </tr>
+                                {% endfor %}
+                            </tbody>
+                        </table>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <!-- Processing Jobs & Activity Logs Row -->
+    <div class="row g-4">
+        <!-- Processing Jobs -->
+        <div class="col-lg-6">
+            <div class="card border-0 shadow-sm rounded-3">
+                <div class="card-header bg-white border-bottom py-3">
+                    <h6 class="fw-bold mb-0 text-dark"><i class="bi bi-gear-wide-connected me-2 text-warning"></i>Recent Processing Jobs</h6>
+                </div>
+                <div class="card-body p-0">
+                    <div class="table-responsive">
+                        <table class="table custom-table mb-0">
+                            <thead>
+                                <tr>
+                                    <th>Job Type</th>
+                                    <th>Project</th>
+                                    <th>Status</th>
+                                    <th>Progress</th>
+                                </tr>
+                            </thead>
+                            <tbody>
+                                {% for j in recent_jobs %}
+                                <tr>
+                                    <td>{{ j.get_job_type_display }}</td>
+                                    <td><small>{{ j.project.name|truncatechars:20 }}</small></td>
+                                    <td>
+                                        <span class="badge {% if j.status == 'COMPLETED' %}bg-success{% elif j.status == 'RUNNING' %}bg-primary{% elif j.status == 'FAILED' %}bg-danger{% else %}bg-secondary{% endif %}">
+                                            {{ j.get_status_display }}
+                                        </span>
+                                    </td>
+                                    <td style="width: 120px;">
+                                        <div class="progress" style="height: 6px;">
+                                            <div class="progress-bar {% if j.status == 'FAILED' %}bg-danger{% else %}bg-primary{% endif %}" role="progressbar" style="width: {{ j.progress_percent }}%;"></div>
+                                        </div>
+                                        <small class="text-muted" style="font-size: 0.68rem;">{{ j.progress_percent }}%</small>
+                                    </td>
+                                </tr>
+                                {% empty %}
+                                <tr>
+                                    <td colspan="4" class="text-center py-3 text-muted">No processing jobs run yet.</td>
+                                </tr>
+                                {% endfor %}
+                            </tbody>
+                        </table>
+                    </div>
+                </div>
+            </div>
+        </div>
+
+        <!-- System Audit Log Feed -->
+        <div class="col-lg-6">
+            <div class="card border-0 shadow-sm rounded-3">
+                <div class="card-header bg-white border-bottom py-3 d-flex justify-content-between align-items-center">
+                    <h6 class="fw-bold mb-0 text-dark"><i class="bi bi-activity me-2 text-danger"></i>System Activity Logs</h6>
+                    <a href="{% url 'activity_logs' %}" class="small text-decoration-none fw-semibold">View All</a>
+                </div>
+                <div class="card-body p-0">
+                    <div class="table-responsive">
+                        <table class="table custom-table mb-0">
+                            <thead>
+                                <tr>
+                                    <th>Timestamp</th>
+                                    <th>User</th>
+                                    <th>Action</th>
+                                    <th>Details</th>
+                                </tr>
+                            </thead>
+                            <tbody>
+                                {% for act in recent_activities %}
+                                <tr>
+                                    <td class="text-muted" style="white-space: nowrap; font-size: 0.75rem;">{{ act.created_at|date:"d-M H:i" }}</td>
+                                    <td><small class="fw-semibold">{{ act.user.username|default:"System" }}</small></td>
+                                    <td><span class="badge bg-light text-dark border" style="font-size: 0.68rem;">{{ act.action }}</span></td>
+                                    <td><small class="text-muted">{{ act.details|truncatechars:45 }}</small></td>
+                                </tr>
+                                {% empty %}
+                                <tr>
+                                    <td colspan="4" class="text-center py-3 text-muted">No system activity logged yet.</td>
+                                </tr>
+                                {% endfor %}
+                            </tbody>
+                        </table>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </div>
+</div>
+{% endblock %}
+
+{% block extra_js %}
+<script>
+document.addEventListener('DOMContentLoaded', () => {
+    // 1. Land Use Chart
+    const luCanvas = document.getElementById('landUseChart');
+    if (luCanvas) {
+        const luLabels = {{ charts.land_use_labels|safe }};
+        const luCounts = {{ charts.land_use_counts|safe }};
+        const luColors = {{ charts.land_use_colors|safe }};
+
+        new Chart(luCanvas, {
+            type: 'doughnut',
+            data: {
+                labels: luLabels,
+                datasets: [{
+                    data: luCounts,
+                    backgroundColor: luColors,
+                    borderWidth: 2,
+                    borderColor: '#ffffff'
+                }]
+            },
+            options: {
+                responsive: true,
+                maintainAspectRatio: false,
+                plugins: {
+                    legend: {
+                        position: 'bottom',
+                        labels: { boxWidth: 12, font: { size: 11 } }
+                    }
+                },
+                cutout: '65%'
+            }
+        });
+    }
+
+    // 2. Verification Status Chart
+    const stCanvas = document.getElementById('verificationStatusChart');
+    if (stCanvas) {
+        const stLabels = {{ charts.status_labels|safe }};
+        const stCounts = {{ charts.status_counts|safe }};
+        const stColors = {{ charts.status_colors|safe }};
+
+        new Chart(stCanvas, {
+            type: 'bar',
+            data: {
+                labels: stLabels,
+                datasets: [{
+                    label: 'Parcels Count',
+                    data: stCounts,
+                    backgroundColor: stColors,
+                    borderRadius: 4
+                }]
+            },
+            options: {
+                responsive: true,
+                maintainAspectRatio: false,
+                plugins: {
+                    legend: { display: false }
+                },
+                scales: {
+                    y: {
+                        beginAtZero: true,
+                        ticks: { stepSize: 1, precision: 0 }
+                    }
+                }
+            }
+        });
+    }
+});
+</script>
+{% endblock %}
+

@@ -1,0 +1,58 @@
+{% extends 'base.html' %}
+
+{% block title %}Import GNSS Survey Coordinates - UrbanCadastral AI{% endblock %}
+
+{% block content %}
+<div class="container-fluid p-0">
+    <div class="row justify-content-center">
+        <div class="col-lg-7">
+            <div class="card border-0 shadow-sm rounded-3">
+                <div class="card-header bg-white border-bottom py-3 d-flex justify-content-between align-items-center">
+                    <h5 class="fw-bold mb-0 text-dark">
+                        <i class="bi bi-pin-map text-primary me-2"></i>Import GNSS / RTK Rover Coordinates (CSV)
+                    </h5>
+                    <a href="{% url 'ground_truth_dashboard' project_id=project.id %}" class="btn btn-outline-secondary btn-sm">Cancel</a>
+                </div>
+                <div class="card-body p-4">
+                    <form method="post" enctype="multipart/form-data">
+                        {% csrf_token %}
+
+                        <div class="mb-3">
+                            <label class="form-label small fw-semibold">Target Project</label>
+                            <input type="text" class="form-control" value="{{ project.name }} ({{ project.locality }}, {{ project.district }})" disabled>
+                        </div>
+
+                        <div class="mb-3">
+                            <label class="form-label small fw-semibold">Lead Surveyor / Operator Name</label>
+                            <input type="text" name="surveyor_name" class="form-control" value="{{ user.get_full_name|default:user.username }}" required>
+                        </div>
+
+                        <div class="mb-4">
+                            <label class="form-label small fw-semibold">Select GNSS Coordinates File (.CSV) *</label>
+                            <input type="file" name="csv_file" class="form-control" accept=".csv" required>
+                            <div class="form-text small">
+                                CSV must contain coordinate columns: <code>point_id</code>, <code>latitude</code> (or <code>lat</code>), <code>longitude</code> (or <code>lon</code>), and optional <code>elevation</code> and <code>accuracy</code>.
+                            </div>
+                        </div>
+
+                        <div class="p-3 bg-light rounded small text-muted mb-4">
+                            <strong><i class="bi bi-info-circle text-primary me-1"></i>Sample Format:</strong><br/>
+                            <code>point_id,latitude,longitude,elevation,accuracy</code><br/>
+                            <code>CORS-UP-001,25.3176,82.9739,76.5,0.02</code><br/>
+                            <code>RTK-ROVER-002,25.3182,82.9745,76.8,0.015</code>
+                        </div>
+
+                        <div class="d-flex justify-content-end gap-2">
+                            <a href="{% url 'ground_truth_dashboard' project_id=project.id %}" class="btn btn-outline-secondary px-4">Cancel</a>
+                            <button type="submit" class="btn btn-primary px-4 fw-semibold">
+                                <i class="bi bi-upload me-1"></i>Import & Analyze Displacement
+                            </button>
+                        </div>
+                    </form>
+                </div>
+            </div>
+        </div>
+    </div>
+</div>
+{% endblock %}
+

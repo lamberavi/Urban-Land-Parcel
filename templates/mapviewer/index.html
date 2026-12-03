@@ -1,0 +1,59 @@
+{% extends 'base.html' %}
+
+{% block title %}Web GIS Map Index - UrbanCadastral AI{% endblock %}
+
+{% block content %}
+<div class="container-fluid p-0">
+    <div class="d-flex justify-content-between align-items-center mb-4">
+        <div>
+            <h4 class="fw-bold mb-1">Interactive Web GIS Map Viewer</h4>
+            <p class="text-muted small mb-0">Select a cadastral mapping project to open high-resolution drone orthophoto overlays and candidate parcel layers.</p>
+        </div>
+    </div>
+
+    <div class="row g-3">
+        {% for p in projects %}
+        <div class="col-md-6 col-lg-4">
+            <div class="card border-0 shadow-sm rounded-3 h-100">
+                <div class="card-body p-4 d-flex flex-column justify-content-between">
+                    <div>
+                        <div class="d-flex justify-content-between align-items-start mb-2">
+                            <span class="badge bg-primary-subtle text-primary border">{{ p.locality }}</span>
+                            <small class="text-muted">{{ p.target_area_hectares }} Ha</small>
+                        </div>
+                        <h5 class="fw-bold mb-2 text-dark">{{ p.name }}</h5>
+                        <p class="text-muted small mb-3">{{ p.district }}, {{ p.state }}</p>
+
+                        <div class="row g-2 text-center small mb-3">
+                            <div class="col-4 p-2 bg-light rounded">
+                                <strong>{{ p.parcel_count }}</strong>
+                                <div class="text-muted" style="font-size: 0.7rem;">Parcels</div>
+                            </div>
+                            <div class="col-4 p-2 bg-light rounded">
+                                <strong>{{ p.building_count }}</strong>
+                                <div class="text-muted" style="font-size: 0.7rem;">Buildings</div>
+                            </div>
+                            <div class="col-4 p-2 bg-light rounded">
+                                <strong class="{% if p.validation_error_count > 0 %}text-danger{% else %}text-success{% endif %}">{{ p.validation_error_count }}</strong>
+                                <div class="text-muted" style="font-size: 0.7rem;">Errors</div>
+                            </div>
+                        </div>
+                    </div>
+
+                    <a href="{% url 'map_view' project_id=p.id %}" class="btn btn-primary w-100 fw-semibold">
+                        <i class="bi bi-map me-1"></i>Open Interactive Map
+                    </a>
+                </div>
+            </div>
+        </div>
+        {% empty %}
+        <div class="col-12 text-center py-5 text-muted">
+            <i class="bi bi-map display-4 d-block mb-2 text-secondary opacity-50"></i>
+            <p class="mb-1">No cadastral mapping projects available to map.</p>
+            <a href="{% url 'project_create' %}" class="btn btn-sm btn-primary mt-2">Create First Project</a>
+        </div>
+        {% endfor %}
+    </div>
+</div>
+{% endblock %}
+

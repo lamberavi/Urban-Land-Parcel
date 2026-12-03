@@ -1,0 +1,174 @@
+{% extends 'base.html' %}
+
+{% block title %}Ground-Truth Verification - {{ project.name }} - UrbanCadastral AI{% endblock %}
+
+{% block content %}
+<div class="container-fluid p-0">
+    <nav class="breadcrumb-custom">
+        <a href="{% url 'dashboard' %}">Dashboard</a> /
+        <a href="{% url 'project_detail' project_id=project.id %}">{{ project.name }}</a> /
+        <span class="text-dark fw-semibold">Ground-Truth & GNSS</span>
+    </nav>
+
+    <div class="d-flex justify-content-between align-items-center mb-4">
+        <div>
+            <h4 class="fw-bold mb-1">GNSS & Cadastral Ground-Truth Verification</h4>
+            <p class="text-muted small mb-0">Project: <strong>{{ project.name }}</strong> &bull; DGPS RTK Rover & Survey of India CORS Network Displacement Analysis</p>
+        </div>
+        <div class="d-flex gap-2">
+            <a href="{% url 'upload_ground_truth' project_id=project.id %}" class="btn btn-primary btn-sm fw-semibold">
+                <i class="bi bi-cloud-arrow-up me-1"></i>Import GNSS Coordinates (CSV)
+            </a>
+            <a href="{% url 'map_view' project_id=project.id %}" class="btn btn-outline-secondary btn-sm">
+                <i class="bi bi-map me-1"></i>View on Map
+            </a>
+        </div>
+    </div>
+
+    <!-- Verification KPI Cards -->
+    <div class="row g-3 mb-4">
+        <div class="col-md-4">
+            <div class="stat-card border-success border-start border-4">
+                <div class="d-flex justify-content-between align-items-center">
+                    <div>
+                        <div class="stat-val text-success">{{ verified_count }}</div>
+                        <div class="stat-label">Verified Benchmarks (&le; 0.15m Offset)</div>
+                    </div>
+                    <div class="stat-icon-wrapper bg-success bg-opacity-10 text-success">
+                        <i class="bi bi-patch-check-fill"></i>
+                    </div>
+                </div>
+            </div>
+        </div>
+
+        <div class="col-md-4">
+            <div class="stat-card border-warning border-start border-4">
+                <div class="d-flex justify-content-between align-items-center">
+                    <div>
+                        <div class="stat-val text-warning">{{ pending_count }}</div>
+                        <div class="stat-label">Pending Field Verification</div>
+                    </div>
+                    <div class="stat-icon-wrapper bg-warning bg-opacity-10 text-warning">
+                        <i class="bi bi-clock-history"></i>
+                    </div>
+                </div>
+            </div>
+        </div>
+
+        <div class="col-md-4">
+            <div class="stat-card border-danger border-start border-4">
+                <div class="d-flex justify-content-between align-items-center">
+                    <div>
+                        <div class="stat-val text-danger">{{ correction_count }}</div>
+                        <div class="stat-label">Displacement Discrepancies (> 0.15m)</div>
+                    </div>
+                    <div class="stat-icon-wrapper bg-danger bg-opacity-10 text-danger">
+                        <i class="bi bi-exclamation-triangle-fill"></i>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <!-- Ground-Truth Benchmarks Table -->
+    <div class="card border-0 shadow-sm rounded-3 mb-4">
+        <div class="card-header bg-white border-bottom py-3">
+            <h6 class="fw-bold mb-0 text-dark"><i class="bi bi-pin-map-fill text-primary me-2"></i>Field Ground-Truth Reference Benchmarks</h6>
+        </div>
+        <div class="card-body p-0">
+            <div class="table-responsive">
+                <table class="table custom-table mb-0">
+                    <thead>
+                        <tr>
+                            <th>Point / Marker ID</th>
+                            <th>Survey Source</th>
+                            <th>WGS84 Coordinates</th>
+                            <th>Accuracy</th>
+                            <th>Matched Parcel</th>
+                            <th>Measured Boundary Displacement</th>
+                            <th>Status</th>
+                            <th>Surveyor</th>
+                        </tr>
+                    </thead>
+                    <tbody>
+                        {% for r in records %}
+                        <tr>
+                            <td><strong>{{ r.point_id }}</strong></td>
+                            <td><span class="badge bg-light text-dark border">{{ r.get_source_type_display }}</span></td>
+                            <td><code>{{ r.latitude|floatformat:5 }}, {{ r.longitude|floatformat:5 }}</code></td>
+                            <td>&plusmn;{{ r.horizontal_accuracy_m }} m</td>
+                            <td>
+                                {% if r.parcel %}
+                                    <a href="{% url 'parcel_detail' parcel_id=r.parcel.id %}" class="fw-semibold text-decoration-none">
+                                        {{ r.parcel.parcel_number }}
+                                    </a>
+                                {% else %}
+                                    <span class="text-muted">—</span>
+                                {% endif %}
+                            </td>
+                            <td>
+                                <strong class="{% if r.displacement_m <= 0.15 %}text-success{% elif r.displacement_m <= 0.50 %}text-warning{% else %}text-danger{% endif %}">
+                                    {{ r.displacement_m }} m
+                                </strong>
+                            </td>
+                            <td>
+                                <span class="badge {% if r.verification_status == 'VERIFIED' %}bg-success{% elif r.verification_status == 'REQUIRES_CORRECTION' %}bg-danger{% else %}bg-warning text-dark{% endif %}">
+                                    {{ r.get_verification_status_display }}
+                                </span>
+                            </td>
+                            <td><small>{{ r.surveyor_name|default:"Field Team" }}</small></td>
+                        </tr>
+                        {% empty %}
+                        <tr>
+                            <td colspan="8" class="text-center py-5 text-muted">
+                                <i class="bi bi-pin-map display-4 d-block mb-2 text-secondary opacity-50"></i>
+                                <p class="mb-1">No GNSS ground-truth benchmarks uploaded for this project.</p>
+                                <a href="{% url 'upload_ground_truth' project_id=project.id %}" class="btn btn-sm btn-primary mt-2">Import GNSS CSV Coordinates</a>
+                            </td>
+                        </tr>
+                        {% endfor %}
+                    </tbody>
+                </table>
+            </div>
+        </div>
+    </div>
+
+    <!-- Recent Verification Audit Trail -->
+    <div class="card border-0 shadow-sm rounded-3">
+        <div class="card-header bg-white border-bottom py-3">
+            <h6 class="fw-bold mb-0 text-dark"><i class="bi bi-clock-history me-2 text-primary"></i>Official Verification Decisions</h6>
+        </div>
+        <div class="card-body p-0">
+            <div class="table-responsive">
+                <table class="table custom-table mb-0">
+                    <thead>
+                        <tr>
+                            <th>Timestamp</th>
+                            <th>Target Parcel</th>
+                            <th>Authorizing Officer</th>
+                            <th>Status Change</th>
+                            <th>Surveyor Comments</th>
+                        </tr>
+                    </thead>
+                    <tbody>
+                        {% for v in recent_verifications %}
+                        <tr>
+                            <td class="text-muted" style="white-space: nowrap;"><small>{{ v.created_at|date:"d-M-Y H:i" }}</small></td>
+                            <td><strong>{{ v.parcel.parcel_number }}</strong></td>
+                            <td>{{ v.verified_by.get_full_name|default:v.verified_by.username }}</td>
+                            <td><small>{{ v.previous_status }} &rarr; <strong>{{ v.new_status }}</strong></small></td>
+                            <td><small>{{ v.reviewer_comments }}</small></td>
+                        </tr>
+                        {% empty %}
+                        <tr>
+                            <td colspan="5" class="text-center py-3 text-muted">No statutory verification decisions recorded yet.</td>
+                        </tr>
+                        {% endfor %}
+                    </tbody>
+                </table>
+            </div>
+        </div>
+    </div>
+</div>
+{% endblock %}
+

@@ -1,0 +1,38 @@
+{% extends 'base.html' %}
+
+{% block title %}Delete Project - UrbanCadastral AI{% endblock %}
+
+{% block content %}
+<div class="row justify-content-center align-items-center py-5">
+    <div class="col-md-6 col-lg-5">
+        <div class="card border-danger shadow-sm rounded-3">
+            <div class="card-header bg-danger text-white py-3 text-center">
+                <i class="bi bi-exclamation-triangle-fill display-5"></i>
+                <h5 class="fw-bold mt-2 mb-0">Confirm Project Deletion</h5>
+            </div>
+            <div class="card-body p-4 text-center">
+                <p class="mb-3">Are you sure you want to permanently delete the mapping project:</p>
+                <div class="p-3 bg-light rounded mb-3">
+                    <strong class="fs-6 text-dark">{{ project.name }}</strong>
+                    <div class="text-muted small">{{ project.locality }}, {{ project.district }}, {{ project.state }}</div>
+                </div>
+                <div class="alert alert-warning small text-start">
+                    <i class="bi bi-shield-alert me-1"></i>
+                    <strong>Warning:</strong> Deleting this project will permanently remove all associated datasets, candidate parcel boundaries, building footprints, road corridors, and validation records.
+                </div>
+
+                <form method="post">
+                    {% csrf_token %}
+                    <div class="d-flex justify-content-center gap-2 mt-4">
+                        <a href="{% url 'project_detail' project_id=project.id %}" class="btn btn-outline-secondary px-4">Cancel</a>
+                        <button type="submit" class="btn btn-danger px-4 fw-semibold">
+                            <i class="bi bi-trash me-1"></i>Yes, Delete Permanently
+                        </button>
+                    </div>
+                </form>
+            </div>
+        </div>
+    </div>
+</div>
+{% endblock %}
+

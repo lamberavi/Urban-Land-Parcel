@@ -1,0 +1,214 @@
+{% extends 'base.html' %}
+
+{% block title %}Topology Validation Center - {{ project.name }} - UrbanCadastral AI{% endblock %}
+
+{% block content %}
+<div class="container-fluid p-0">
+    <nav class="breadcrumb-custom">
+        <a href="{% url 'dashboard' %}">Dashboard</a> /
+        <a href="{% url 'project_detail' project_id=project.id %}">{{ project.name }}</a> /
+        <span class="text-dark fw-semibold">Topology Validation</span>
+    </nav>
+
+    <div class="d-flex flex-wrap justify-content-between align-items-center mb-4 gap-2">
+        <div>
+            <h4 class="fw-bold mb-1">Automated Geometry & Topology Validation</h4>
+            <p class="text-muted small mb-0">Project: <strong>{{ project.name }}</strong> &bull; Detects parcel boundary collisions, overlaps, unintended slivers, and invalid geometries.</p>
+        </div>
+        <div class="d-flex gap-2">
+            <form method="post" action="{% url 'run_validation' project_id=project.id %}" class="d-inline">
+                {% csrf_token %}
+                <button type="submit" class="btn btn-primary btn-sm fw-semibold shadow-sm">
+                    <i class="bi bi-arrow-repeat me-1"></i>Rerun Topology Check
+                </button>
+            </form>
+            <a href="{% url 'map_view' project_id=project.id %}" class="btn btn-outline-secondary btn-sm">
+                <i class="bi bi-map me-1"></i>Inspect on Map
+            </a>
+        </div>
+    </div>
+
+    <!-- Severity KPI Cards -->
+    <div class="row g-3 mb-4">
+        <div class="col-md-4">
+            <div class="stat-card border-danger border-start border-4">
+                <div class="d-flex justify-content-between align-items-center">
+                    <div>
+                        <div class="stat-val text-danger">{{ critical_count }}</div>
+                        <div class="stat-label">Critical Errors (Overlaps/Duplicates)</div>
+                    </div>
+                    <div class="stat-icon-wrapper bg-danger bg-opacity-10 text-danger">
+                        <i class="bi bi-slash-circle-fill"></i>
+                    </div>
+                </div>
+            </div>
+        </div>
+
+        <div class="col-md-4">
+            <div class="stat-card border-warning border-start border-4">
+                <div class="d-flex justify-content-between align-items-center">
+                    <div>
+                        <div class="stat-val text-warning">{{ warning_count }}</div>
+                        <div class="stat-label">Warnings (Gaps / Slivers)</div>
+                    </div>
+                    <div class="stat-icon-wrapper bg-warning bg-opacity-10 text-warning">
+                        <i class="bi bi-exclamation-triangle-fill"></i>
+                    </div>
+                </div>
+            </div>
+        </div>
+
+        <div class="col-md-4">
+            <div class="stat-card border-success border-start border-4">
+                <div class="d-flex justify-content-between align-items-center">
+                    <div>
+                        <div class="stat-val text-success">{{ resolved_count }}</div>
+                        <div class="stat-label">Resolved / Permitted Exceptions</div>
+                    </div>
+                    <div class="stat-icon-wrapper bg-success bg-opacity-10 text-success">
+                        <i class="bi bi-check-circle-fill"></i>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <!-- Filter Card -->
+    <div class="card border-0 shadow-sm rounded-3 mb-4">
+        <div class="card-body p-3">
+            <form method="get" class="row g-2 align-items-center">
+                <div class="col-md-5">
+                    <select name="severity" class="form-select form-select-sm">
+                        <option value="">All Severities</option>
+                        {% for val, label in severities %}
+                            <option value="{{ val }}" {% if severity_filter == val %}selected{% endif %}>{{ label }}</option>
+                        {% endfor %}
+                    </select>
+                </div>
+                <div class="col-md-4">
+                    <select name="status" class="form-select form-select-sm">
+                        <option value="OPEN" {% if status_filter == 'OPEN' %}selected{% endif %}>Open Issues Only</option>
+                        <option value="RESOLVED" {% if status_filter == 'RESOLVED' %}selected{% endif %}>Resolved Issues</option>
+                        <option value="ALL" {% if status_filter == 'ALL' %}selected{% endif %}>All Issues</option>
+                    </select>
+                </div>
+                <div class="col-md-2">
+                    <button type="submit" class="btn btn-sm btn-outline-secondary w-100">Filter</button>
+                </div>
+                <div class="col-md-1">
+                    <a href="{% url 'validation_dashboard' project_id=project.id %}" class="btn btn-sm btn-link text-muted text-decoration-none">Reset</a>
+                </div>
+            </form>
+        </div>
+    </div>
+
+    <!-- Issues Table -->
+    <div class="card border-0 shadow-sm rounded-3">
+        <div class="card-body p-0">
+            <div class="table-responsive">
+                <table class="table custom-table mb-0">
+                    <thead>
+                        <tr>
+                            <th>Issue Type</th>
+                            <th>Target Parcel(s)</th>
+                            <th>Severity</th>
+                            <th>Description</th>
+                            <th>Error Area (m²)</th>
+                            <th>Suggested Correction</th>
+                            <th>Status</th>
+                            <th>Action</th>
+                        </tr>
+                    </thead>
+                    <tbody>
+                        {% for issue in issues %}
+                        <tr>
+                            <td>
+                                <strong>{{ issue.get_issue_type_display }}</strong>
+                            </td>
+                            <td>
+                                {% if issue.parcel %}
+                                    <a href="{% url 'parcel_detail' parcel_id=issue.parcel.id %}" class="fw-semibold text-decoration-none">
+                                        {{ issue.parcel.parcel_number }}
+                                    </a>
+                                {% else %}
+                                    <span class="text-muted">Unassigned Gap</span>
+                                {% endif %}
+                                {% if issue.secondary_parcel %}
+                                    &bull; <a href="{% url 'parcel_detail' parcel_id=issue.secondary_parcel.id %}" class="fw-semibold text-decoration-none">
+                                        {{ issue.secondary_parcel.parcel_number }}
+                                    </a>
+                                {% endif %}
+                            </td>
+                            <td>
+                                <span class="badge {% if issue.severity == 'CRITICAL' %}bg-danger{% elif issue.severity == 'WARNING' %}bg-warning text-dark{% else %}bg-info{% endif %}">
+                                    {{ issue.severity }}
+                                </span>
+                            </td>
+                            <td><small>{{ issue.description }}</small></td>
+                            <td><strong>{{ issue.error_area_sqm|floatformat:2 }}</strong></td>
+                            <td><small class="text-muted">{{ issue.suggested_correction }}</small></td>
+                            <td>
+                                <span class="badge {% if issue.status == 'OPEN' %}bg-danger-subtle text-danger border{% elif issue.status == 'RESOLVED' %}bg-success-subtle text-success border{% else %}bg-light text-muted border{% endif %}">
+                                    {{ issue.get_status_display }}
+                                </span>
+                            </td>
+                            <td>
+                                {% if issue.status == 'OPEN' %}
+                                <button type="button" class="btn btn-sm btn-outline-success" data-bs-toggle="modal" data-bs-target="#resolveModal{{ issue.id }}" title="Resolve / Exemption">
+                                    <i class="bi bi-check2"></i> Resolve
+                                </button>
+
+                                <!-- Resolve Modal -->
+                                <div class="modal fade" id="resolveModal{{ issue.id }}" tabindex="-1" aria-hidden="true">
+                                    <div class="modal-dialog">
+                                        <div class="modal-content">
+                                            <div class="modal-header">
+                                                <h6 class="modal-title fw-bold">Resolve Topology Issue #{{ issue.id }}</h6>
+                                                <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Close"></button>
+                                            </div>
+                                            <form method="post" action="{% url 'resolve_issue' issue_id=issue.id %}">
+                                                {% csrf_token %}
+                                                <div class="modal-body text-start">
+                                                    <p class="small mb-2"><strong>Issue:</strong> {{ issue.description }}</p>
+                                                    <div class="mb-3">
+                                                        <label class="form-label small fw-semibold">Action</label>
+                                                        <select name="action" class="form-select form-select-sm">
+                                                            <option value="RESOLVE">Mark as Rectified / Resolved</option>
+                                                            <option value="IGNORE">Designate as Permitted Public Pathway / Road Exemption</option>
+                                                        </select>
+                                                    </div>
+                                                    <div class="mb-3">
+                                                        <label class="form-label small fw-semibold">Reviewer Notes</label>
+                                                        <textarea name="resolution_notes" class="form-control" rows="3" placeholder="Enter justification or boundary edit reference..."></textarea>
+                                                    </div>
+                                                </div>
+                                                <div class="modal-footer">
+                                                    <button type="button" class="btn btn-sm btn-outline-secondary" data-bs-dismiss="modal">Cancel</button>
+                                                    <button type="submit" class="btn btn-sm btn-success fw-semibold">Confirm Resolution</button>
+                                                </div>
+                                            </form>
+                                        </div>
+                                    </div>
+                                </div>
+                                {% else %}
+                                <small class="text-muted"><i class="bi bi-check-all text-success me-1"></i>Closed</small>
+                                {% endif %}
+                            </td>
+                        </tr>
+                        {% empty %}
+                        <tr>
+                            <td colspan="8" class="text-center py-5 text-success">
+                                <i class="bi bi-check-circle-fill display-4 d-block mb-2 text-success opacity-75"></i>
+                                <h6 class="fw-bold mb-1">No Open Topology Violations</h6>
+                                <p class="text-muted small mb-0">All candidate parcel boundaries strictly meet geometry closure, non-overlap, and boundary adjacency standards.</p>
+                            </td>
+                        </tr>
+                        {% endfor %}
+                    </tbody>
+                </table>
+            </div>
+        </div>
+    </div>
+</div>
+{% endblock %}
+

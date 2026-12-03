@@ -1,0 +1,16 @@
+Django>=5.0,<6.2
+djangorestframework>=3.15.0
+numpy>=2.0.0
+shapely>=2.0.0
+pyproj>=3.7.0
+opencv-python>=4.10.0
+scipy>=1.14.0
+rasterio>=1.4.0
+geopandas>=1.0.0
+Pillow>=10.4.0
+reportlab>=4.2.0
+torch>=2.2.0
+torchvision>=0.17.0
+psycopg2-binary>=2.9.9
+gunicorn>=22.0.0
+python-dotenv>=1.0.0

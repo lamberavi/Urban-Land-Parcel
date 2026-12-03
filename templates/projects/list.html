@@ -1,0 +1,141 @@
+{% extends 'base.html' %}
+
+{% block title %}Mapping Projects Registry - UrbanCadastral AI{% endblock %}
+
+{% block content %}
+<div class="container-fluid p-0">
+    <div class="d-flex justify-content-between align-items-center mb-4">
+        <div>
+            <h4 class="fw-bold mb-1">Cadastral Mapping Projects</h4>
+            <p class="text-muted small mb-0">Manage geographic survey boundaries, drone datasets, and preliminary urban parcel extraction.</p>
+        </div>
+        <a href="{% url 'project_create' %}" class="btn btn-primary btn-sm fw-semibold">
+            <i class="bi bi-plus-lg me-1"></i>Create New Project
+        </a>
+    </div>
+
+    <!-- Filters & Search Bar -->
+    <div class="card border-0 shadow-sm rounded-3 mb-4">
+        <div class="card-body p-3">
+            <form method="get" class="row g-2 align-items-center">
+                <div class="col-md-5">
+                    <div class="input-group input-group-sm">
+                        <span class="input-group-text bg-white"><i class="bi bi-search"></i></span>
+                        <input type="text" name="q" class="form-control" placeholder="Search project name, district, or locality..." value="{{ query }}">
+                    </div>
+                </div>
+                <div class="col-md-3">
+                    <select name="status" class="form-select form-select-sm">
+                        <option value="">All Project Statuses</option>
+                        {% for val, label in statuses %}
+                            <option value="{{ val }}" {% if status_filter == val %}selected{% endif %}>{{ label }}</option>
+                        {% endfor %}
+                    </select>
+                </div>
+                <div class="col-md-2">
+                    <button type="submit" class="btn btn-sm btn-outline-secondary w-100">Filter</button>
+                </div>
+                <div class="col-md-2">
+                    <a href="{% url 'project_list' %}" class="btn btn-sm btn-link text-muted text-decoration-none">Reset</a>
+                </div>
+            </form>
+        </div>
+    </div>
+
+    <!-- Projects Table -->
+    <div class="card border-0 shadow-sm rounded-3">
+        <div class="card-body p-0">
+            <div class="table-responsive">
+                <table class="table custom-table mb-0">
+                    <thead>
+                        <tr>
+                            <th>Project Details</th>
+                            <th>Jurisdiction</th>
+                            <th>Survey Extent</th>
+                            <th>Status</th>
+                            <th>Extracted Features</th>
+                            <th>Surveyor</th>
+                            <th>Created</th>
+                            <th>Actions</th>
+                        </tr>
+                    </thead>
+                    <tbody>
+                        {% for p in page_obj %}
+                        <tr>
+                            <td>
+                                <a href="{% url 'project_detail' project_id=p.id %}" class="fw-bold text-dark text-decoration-none">
+                                    {{ p.name }}
+                                </a>
+                                <div class="text-muted" style="font-size: 0.72rem;">{{ p.survey_description|truncatechars:45 }}</div>
+                            </td>
+                            <td>
+                                <div><strong>{{ p.locality }}</strong></div>
+                                <div class="text-muted" style="font-size: 0.72rem;">{{ p.district }}, {{ p.state }}</div>
+                            </td>
+                            <td>
+                                <strong>{{ p.target_area_hectares }} Ha</strong>
+                                <div class="text-muted" style="font-size: 0.72rem;">{{ p.crs_code }}</div>
+                            </td>
+                            <td>
+                                <span class="badge bg-primary-subtle text-primary border">
+                                    {{ p.get_status_display }}
+                                </span>
+                            </td>
+                            <td>
+                                <div class="d-flex gap-2" style="font-size: 0.75rem;">
+                                    <span title="Parcels"><i class="bi bi-bounding-box text-primary me-1"></i>{{ p.parcel_count }}</span>
+                                    <span title="Buildings"><i class="bi bi-buildings text-warning me-1"></i>{{ p.building_count }}</span>
+                                    <span title="Roads"><i class="bi bi-signpost text-secondary me-1"></i>{{ p.road_count }}</span>
+                                </div>
+                            </td>
+                            <td><small>{{ p.assigned_surveyor.get_full_name|default:p.assigned_surveyor.username|default:"Unassigned" }}</small></td>
+                            <td class="text-muted" style="white-space: nowrap;"><small>{{ p.created_at|date:"d-M-Y" }}</small></td>
+                            <td>
+                                <div class="btn-group btn-group-sm">
+                                    <a href="{% url 'map_view' project_id=p.id %}" class="btn btn-outline-secondary" title="View Web GIS Map">
+                                        <i class="bi bi-map"></i>
+                                    </a>
+                                    <a href="{% url 'ai_extraction' project_id=p.id %}" class="btn btn-outline-primary" title="AI Extraction">
+                                        <i class="bi bi-cpu"></i>
+                                    </a>
+                                    <a href="{% url 'project_edit' project_id=p.id %}" class="btn btn-outline-secondary" title="Edit">
+                                        <i class="bi bi-pencil"></i>
+                                    </a>
+                                </div>
+                            </td>
+                        </tr>
+                        {% empty %}
+                        <tr>
+                            <td colspan="8" class="text-center py-5 text-muted">
+                                <i class="bi bi-folder-x display-4 d-block mb-2 text-secondary opacity-50"></i>
+                                <p class="mb-1">No cadastral mapping projects found matching your criteria.</p>
+                                <a href="{% url 'project_create' %}" class="btn btn-sm btn-primary mt-2">Create New Project</a>
+                            </td>
+                        </tr>
+                        {% endfor %}
+                    </tbody>
+                </table>
+            </div>
+
+            <!-- Pagination -->
+            {% if page_obj.has_other_pages %}
+            <div class="card-footer bg-white border-top d-flex justify-content-between align-items-center py-2">
+                <span class="small text-muted">Showing {{ page_obj.start_index }} - {{ page_obj.end_index }} of {{ page_obj.paginator.count }} projects</span>
+                <nav>
+                    <ul class="pagination pagination-sm mb-0">
+                        {% if page_obj.has_previous %}
+                            <li class="page-item"><a class="page-link" href="?page={{ page_obj.previous_page_number }}{% if query %}&q={{ query }}{% endif %}">&laquo;</a></li>
+                        {% endif %}
+                        <li class="page-item disabled"><span class="page-link">{{ page_obj.number }}</span></li>
+                        {% if page_obj.has_next %}
+                            <li class="page-item"><a class="page-link" href="?page={{ page_obj.next_page_number }}{% if query %}&q={{ query }}{% endif %}">&raquo;</a></li>
+                        {% endif %}
+                    </ul>
+                </nav>
+            </div>
+            {% endif %}
+        </div>
+    </div>
+</div>
+{% endblock %}
+

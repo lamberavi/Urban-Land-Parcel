@@ -1,0 +1,141 @@
+{% extends 'base.html' %}
+
+{% block title %}Reports & GIS Exports - {{ project.name }} - UrbanCadastral AI{% endblock %}
+
+{% block content %}
+<div class="container-fluid p-0">
+    <nav class="breadcrumb-custom">
+        <a href="{% url 'dashboard' %}">Dashboard</a> /
+        <a href="{% url 'project_detail' project_id=project.id %}">{{ project.name }}</a> /
+        <span class="text-dark fw-semibold">Reports & Exports</span>
+    </nav>
+
+    <div class="d-flex justify-content-between align-items-center mb-4">
+        <div>
+            <h4 class="fw-bold mb-1">Cadastral Survey Reports & GIS Data Exports</h4>
+            <p class="text-muted small mb-0">Project: <strong>{{ project.name }}</strong> &bull; Ministry of Rural Development Official Formats</p>
+        </div>
+        <a href="{% url 'project_detail' project_id=project.id %}" class="btn btn-outline-secondary btn-sm">
+            <i class="bi bi-arrow-left me-1"></i>Back to Project
+        </a>
+    </div>
+
+    <!-- Quick Export Actions Grid -->
+    <div class="row g-3 mb-4">
+        <!-- 1. PDF Report -->
+        <div class="col-md-6 col-lg-3">
+            <div class="card border-0 shadow-sm rounded-3 h-100">
+                <div class="card-body p-4 text-center d-flex flex-column justify-content-between">
+                    <div>
+                        <i class="bi bi-file-earmark-pdf-fill display-4 text-danger mb-2"></i>
+                        <h6 class="fw-bold mb-1">Official Cadastral Report</h6>
+                        <p class="text-muted small mb-3">Survey of India / DoLR compliant PDF with executive summary, land-use breakdown, and topology registry.</p>
+                    </div>
+                    <a href="{% url 'generate_pdf_report' project_id=project.id %}" class="btn btn-danger btn-sm fw-semibold w-100">
+                        <i class="bi bi-file-earmark-arrow-down me-1"></i>Generate PDF Report
+                    </a>
+                </div>
+            </div>
+        </div>
+
+        <!-- 2. GeoJSON Feature Package -->
+        <div class="col-md-6 col-lg-3">
+            <div class="card border-0 shadow-sm rounded-3 h-100">
+                <div class="card-body p-4 text-center d-flex flex-column justify-content-between">
+                    <div>
+                        <i class="bi bi-code-slash display-4 text-primary mb-2"></i>
+                        <h6 class="fw-bold mb-1">GeoJSON Package</h6>
+                        <p class="text-muted small mb-3">Full OGC standard GeoJSON package containing candidate parcels, buildings, roads, and land-use layers.</p>
+                    </div>
+                    <a href="{% url 'export_gis_data' project_id=project.id export_type='geojson' %}" class="btn btn-primary btn-sm fw-semibold w-100">
+                        <i class="bi bi-download me-1"></i>Download GeoJSON
+                    </a>
+                </div>
+            </div>
+        </div>
+
+        <!-- 3. CSV Parcel Register -->
+        <div class="col-md-6 col-lg-3">
+            <div class="card border-0 shadow-sm rounded-3 h-100">
+                <div class="card-body p-4 text-center d-flex flex-column justify-content-between">
+                    <div>
+                        <i class="bi bi-file-earmark-spreadsheet-fill display-4 text-success mb-2"></i>
+                        <h6 class="fw-bold mb-1">Cadastral Register (CSV)</h6>
+                        <p class="text-muted small mb-3">Tabular register of all preliminary parcel numbers, projected UTM areas (m²), perimeter, and verification status.</p>
+                    </div>
+                    <a href="{% url 'export_gis_data' project_id=project.id export_type='csv' %}" class="btn btn-success btn-sm fw-semibold w-100">
+                        <i class="bi bi-table me-1"></i>Download CSV Register
+                    </a>
+                </div>
+            </div>
+        </div>
+
+        <!-- 4. Shapefile Archive (ZIP) -->
+        <div class="col-md-6 col-lg-3">
+            <div class="card border-0 shadow-sm rounded-3 h-100">
+                <div class="card-body p-4 text-center d-flex flex-column justify-content-between">
+                    <div>
+                        <i class="bi bi-file-earmark-zip-fill display-4 text-warning mb-2"></i>
+                        <h6 class="fw-bold mb-1">GIS Archive (ZIP)</h6>
+                        <p class="text-muted small mb-3">Complete geospatial archive bundled with projection metadata, cadastral register, and layer definitions.</p>
+                    </div>
+                    <a href="{% url 'export_gis_data' project_id=project.id export_type='zip' %}" class="btn btn-warning text-dark btn-sm fw-semibold w-100">
+                        <i class="bi bi-folder-symlink me-1"></i>Download GIS Archive
+                    </a>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <!-- Generated Reports History Table -->
+    <div class="card border-0 shadow-sm rounded-3">
+        <div class="card-header bg-white border-bottom py-3">
+            <h6 class="fw-bold mb-0 text-dark"><i class="bi bi-archive-fill text-secondary me-2"></i>Generated Documentation History</h6>
+        </div>
+        <div class="card-body p-0">
+            <div class="table-responsive">
+                <table class="table custom-table mb-0">
+                    <thead>
+                        <tr>
+                            <th>Report Title</th>
+                            <th>Report Type</th>
+                            <th>Generated By</th>
+                            <th>Date & Time</th>
+                            <th>Actions</th>
+                        </tr>
+                    </thead>
+                    <tbody>
+                        {% for r in reports %}
+                        <tr>
+                            <td>
+                                <strong>{{ r.title }}</strong>
+                                <div class="text-muted" style="font-size: 0.72rem;">{{ r.filename }}</div>
+                            </td>
+                            <td><span class="badge bg-light text-dark border">{{ r.get_report_type_display }}</span></td>
+                            <td><small>{{ r.generated_by.get_full_name|default:r.generated_by.username|default:"System" }}</small></td>
+                            <td class="text-muted"><small>{{ r.created_at|date:"d-M-Y H:i:s" }}</small></td>
+                            <td>
+                                {% if r.file %}
+                                <a href="{{ r.file.url }}" class="btn btn-sm btn-outline-primary" download>
+                                    <i class="bi bi-download me-1"></i>Download
+                                </a>
+                                {% else %}
+                                <span class="text-muted">—</span>
+                                {% endif %}
+                            </td>
+                        </tr>
+                        {% empty %}
+                        <tr>
+                            <td colspan="5" class="text-center py-4 text-muted">
+                                No reports generated yet. Click above to generate an official Cadastral PDF report.
+                            </td>
+                        </tr>
+                        {% endfor %}
+                    </tbody>
+                </table>
+            </div>
+        </div>
+    </div>
+</div>
+{% endblock %}
+

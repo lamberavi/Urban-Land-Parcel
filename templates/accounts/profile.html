@@ -1,0 +1,111 @@
+{% extends 'base.html' %}
+
+{% block title %}My Profile - UrbanCadastral AI{% endblock %}
+
+{% block content %}
+<div class="container-fluid p-0">
+    <div class="row">
+        <div class="col-md-4 mb-4">
+            <div class="card border-0 shadow-sm rounded-3">
+                <div class="card-body text-center p-4">
+                    <div class="mb-3">
+                        <i class="bi bi-person-circle display-1 text-primary"></i>
+                    </div>
+                    <h5 class="fw-bold mb-1">{{ user.get_full_name|default:user.username }}</h5>
+                    <p class="text-muted small mb-2">{{ user.designation|default:"Cadastral Officer" }}</p>
+                    <span class="badge badge-role {% if user.is_admin_role %}badge-admin{% elif user.is_gis_officer_role %}badge-gis{% else %}badge-surveyor{% endif %}">
+                        {{ user.get_role_display }}
+                    </span>
+                    <hr class="my-4">
+                    <div class="text-start small">
+                        <div class="mb-2"><strong>Organization:</strong> {{ user.organization }}</div>
+                        <div class="mb-2"><strong>Badge ID:</strong> {{ user.badge_number|default:"N/A" }}</div>
+                        <div class="mb-2"><strong>Email:</strong> {{ user.email|default:"N/A" }}</div>
+                        <div class="mb-2"><strong>Phone:</strong> {{ user.phone_number|default:"N/A" }}</div>
+                        <div class="mb-2"><strong>Joined:</strong> {{ user.date_joined|date:"d M Y" }}</div>
+                    </div>
+                </div>
+            </div>
+        </div>
+
+        <div class="col-md-8">
+            <div class="card border-0 shadow-sm rounded-3 mb-4">
+                <div class="card-header bg-white border-bottom py-3">
+                    <h6 class="fw-bold mb-0 text-dark"><i class="bi bi-pencil-square me-2 text-primary"></i>Update Profile Details</h6>
+                </div>
+                <div class="card-body p-4">
+                    <form method="post">
+                        {% csrf_token %}
+                        <div class="row">
+                            <div class="col-md-6 mb-3">
+                                <label class="form-label small fw-semibold">First Name</label>
+                                {{ form.first_name }}
+                            </div>
+                            <div class="col-md-6 mb-3">
+                                <label class="form-label small fw-semibold">Last Name</label>
+                                {{ form.last_name }}
+                            </div>
+                        </div>
+                        <div class="row">
+                            <div class="col-md-6 mb-3">
+                                <label class="form-label small fw-semibold">Email Address</label>
+                                {{ form.email }}
+                            </div>
+                            <div class="col-md-6 mb-3">
+                                <label class="form-label small fw-semibold">Phone Number</label>
+                                {{ form.phone_number }}
+                            </div>
+                        </div>
+                        <div class="row">
+                            <div class="col-md-6 mb-3">
+                                <label class="form-label small fw-semibold">Department / Agency</label>
+                                {{ form.organization }}
+                            </div>
+                            <div class="col-md-6 mb-3">
+                                <label class="form-label small fw-semibold">Designation</label>
+                                {{ form.designation }}
+                            </div>
+                        </div>
+                        <button type="submit" class="btn btn-primary px-4 fw-semibold">
+                            <i class="bi bi-save me-2"></i>Save Changes
+                        </button>
+                    </form>
+                </div>
+            </div>
+
+            <div class="card border-0 shadow-sm rounded-3">
+                <div class="card-header bg-white border-bottom py-3">
+                    <h6 class="fw-bold mb-0 text-dark"><i class="bi bi-clock-history me-2 text-primary"></i>Recent Activity Log</h6>
+                </div>
+                <div class="card-body p-0">
+                    <div class="table-responsive">
+                        <table class="table custom-table mb-0">
+                            <thead>
+                                <tr>
+                                    <th>Timestamp</th>
+                                    <th>Action</th>
+                                    <th>Details</th>
+                                </tr>
+                            </thead>
+                            <tbody>
+                                {% for log in user_logs %}
+                                <tr>
+                                    <td class="text-muted" style="white-space: nowrap;">{{ log.created_at|date:"d-M-Y H:i" }}</td>
+                                    <td><span class="badge bg-light text-dark border">{{ log.action }}</span></td>
+                                    <td>{{ log.details|truncatechars:70 }}</td>
+                                </tr>
+                                {% empty %}
+                                <tr>
+                                    <td colspan="3" class="text-center text-muted py-3">No activity recorded yet.</td>
+                                </tr>
+                                {% endfor %}
+                            </tbody>
+                        </table>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </div>
+</div>
+{% endblock %}
+

@@ -1,0 +1,95 @@
+{% extends 'base.html' %}
+
+{% block title %}Surveyor Registration - UrbanCadastral AI{% endblock %}
+
+{% block content %}
+<div class="row justify-content-center align-items-center py-4">
+    <div class="col-md-8 col-lg-7">
+        <div class="card border-0 shadow-sm rounded-3">
+            <div class="card-header bg-white border-0 text-center pt-4">
+                <i class="bi bi-person-badge-fill text-primary display-5"></i>
+                <h4 class="fw-bold mt-2">Cadastral User Registration</h4>
+                <p class="text-muted small mb-0">{{ APP_DEPARTMENT }}</p>
+            </div>
+            <div class="card-body p-4">
+                <form method="post">
+                    {% csrf_token %}
+
+                    <div class="row">
+                        <div class="col-md-6 mb-3">
+                            <label class="form-label small fw-semibold">Username *</label>
+                            {{ form.username }}
+                        </div>
+                        <div class="col-md-6 mb-3">
+                            <label class="form-label small fw-semibold">Official Email *</label>
+                            {{ form.email }}
+                        </div>
+                    </div>
+
+                    <div class="row">
+                        <div class="col-md-6 mb-3">
+                            <label class="form-label small fw-semibold">First Name</label>
+                            {{ form.first_name }}
+                        </div>
+                        <div class="col-md-6 mb-3">
+                            <label class="form-label small fw-semibold">Last Name</label>
+                            {{ form.last_name }}
+                        </div>
+                    </div>
+
+                    <div class="row">
+                        <div class="col-md-6 mb-3">
+                            <label class="form-label small fw-semibold">Cadastral Role *</label>
+                            {{ form.role }}
+                        </div>
+                        <div class="col-md-6 mb-3">
+                            <label class="form-label small fw-semibold">Official Designation</label>
+                            {{ form.designation }}
+                        </div>
+                    </div>
+
+                    <div class="row">
+                        <div class="col-md-6 mb-3">
+                            <label class="form-label small fw-semibold">Organization / Department *</label>
+                            {{ form.organization }}
+                        </div>
+                        <div class="col-md-6 mb-3">
+                            <label class="form-label small fw-semibold">Surveyor Badge / ID Number</label>
+                            {{ form.badge_number }}
+                        </div>
+                    </div>
+
+                    <div class="mb-3">
+                        <label class="form-label small fw-semibold">Contact Phone Number</label>
+                        {{ form.phone_number }}
+                    </div>
+
+                    <div class="row">
+                        <div class="col-md-6 mb-3">
+                            <label class="form-label small fw-semibold">Password *</label>
+                            {{ form.password1 }}
+                        </div>
+                        <div class="col-md-6 mb-3">
+                            <label class="form-label small fw-semibold">Confirm Password *</label>
+                            {{ form.password2 }}
+                        </div>
+                    </div>
+
+                    <div class="p-3 bg-light rounded small text-muted mb-4">
+                        <i class="bi bi-shield-check text-success me-1"></i>
+                        Roles determine access privileges: <strong>Surveyors</strong> upload drone data & GNSS coordinates; <strong>GIS Officers</strong> inspect topology, rectify geometries, and verify boundaries.
+                    </div>
+
+                    <button type="submit" class="btn btn-primary w-100 py-2 fw-semibold">
+                        <i class="bi bi-check2-circle me-2"></i>Complete Registration
+                    </button>
+                </form>
+            </div>
+            <div class="card-footer bg-white border-0 text-center pb-4 pt-0">
+                <span class="small text-muted">Already registered? <a href="{% url 'login' %}" class="fw-semibold text-decoration-none">Sign in here</a></span>
+            </div>
+        </div>
+    </div>
+</div>
+{% endblock %}
+

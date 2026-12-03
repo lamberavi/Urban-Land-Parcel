@@ -1,0 +1,283 @@
+:root {
+  --primary-navy: #0B2545;
+  --primary-blue: #13315C;
+  --secondary-blue: #134074;
+  --accent-teal: #00B4D8;
+  --accent-cyan: #90E0EF;
+  --accent-emerald: #10B981;
+  --accent-amber: #F59E0B;
+  --accent-rose: #EF4444;
+  --surface-bg: #F8F9FA;
+  --surface-card: #FFFFFF;
+  --border-color: #E2E8F0;
+  --text-main: #0F172A;
+  --text-muted: #64748B;
+  --font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif;
+}
+
+body {
+  font-family: var(--font-family);
+  background-color: var(--surface-bg);
+  color: var(--text-main);
+  overflow-x: hidden;
+  min-height: 100vh;
+}
+
+/* Government Top Bar */
+.gov-top-bar {
+  background: linear-gradient(90deg, #FF9933 0%, #FFFFFF 50%, #138808 100%);
+  height: 4px;
+  width: 100%;
+}
+
+.main-navbar {
+  background-color: var(--primary-navy);
+  box-shadow: 0 2px 8px rgba(11, 37, 69, 0.15);
+  padding: 0.6rem 1.5rem;
+}
+
+.brand-title {
+  font-size: 1.25rem;
+  font-weight: 700;
+  color: #FFFFFF;
+  letter-spacing: -0.3px;
+  display: flex;
+  align-items: center;
+  gap: 0.5rem;
+}
+
+.brand-badge {
+  background-color: rgba(0, 180, 216, 0.2);
+  color: var(--accent-cyan);
+  font-size: 0.68rem;
+  padding: 0.2rem 0.5rem;
+  border-radius: 4px;
+  font-weight: 600;
+  text-transform: uppercase;
+  letter-spacing: 0.5px;
+  border: 1px solid rgba(0, 180, 216, 0.3);
+}
+
+.dept-subtitle {
+  font-size: 0.72rem;
+  color: #94A3B8;
+  display: block;
+  line-height: 1.1;
+}
+
+/* Sidebar */
+.app-sidebar {
+  background-color: #FFFFFF;
+  border-right: 1px solid var(--border-color);
+  width: 250px;
+  min-height: calc(100vh - 65px);
+  padding: 1.2rem 0.8rem;
+}
+
+.sidebar-heading {
+  font-size: 0.68rem;
+  font-weight: 700;
+  text-transform: uppercase;
+  color: var(--text-muted);
+  letter-spacing: 0.8px;
+  padding: 0.5rem 0.8rem;
+  margin-top: 0.8rem;
+}
+
+.nav-link-custom {
+  display: flex;
+  align-items: center;
+  gap: 0.75rem;
+  padding: 0.65rem 0.85rem;
+  color: #334155;
+  font-size: 0.88rem;
+  font-weight: 500;
+  border-radius: 6px;
+  transition: all 0.2s ease;
+  text-decoration: none;
+  margin-bottom: 0.15rem;
+}
+
+.nav-link-custom:hover {
+  background-color: #F1F5F9;
+  color: var(--primary-blue);
+}
+
+.nav-link-custom.active {
+  background-color: rgba(19, 64, 116, 0.08);
+  color: var(--primary-blue);
+  font-weight: 600;
+  border-left: 3px solid var(--primary-blue);
+}
+
+.nav-link-custom i {
+  font-size: 1.1rem;
+  color: #64748B;
+  transition: color 0.2s ease;
+}
+
+.nav-link-custom.active i {
+  color: var(--primary-blue);
+}
+
+/* Stat Cards */
+.stat-card {
+  background-color: #FFFFFF;
+  border: 1px solid var(--border-color);
+  border-radius: 8px;
+  padding: 1.2rem;
+  transition: transform 0.2s ease, box-shadow 0.2s ease;
+  position: relative;
+  overflow: hidden;
+}
+
+.stat-card:hover {
+  transform: translateY(-2px);
+  box-shadow: 0 4px 12px rgba(0, 0, 0, 0.05);
+}
+
+.stat-icon-wrapper {
+  width: 44px;
+  height: 44px;
+  border-radius: 8px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  font-size: 1.3rem;
+}
+
+.stat-val {
+  font-size: 1.7rem;
+  font-weight: 700;
+  color: var(--text-main);
+  line-height: 1.2;
+}
+
+.stat-label {
+  font-size: 0.78rem;
+  color: var(--text-muted);
+  font-weight: 500;
+  margin-top: 0.2rem;
+}
+
+/* Custom Table Styles */
+.custom-table {
+  border-collapse: separate;
+  border-spacing: 0;
+  width: 100%;
+}
+
+.custom-table th {
+  background-color: #F8FAFC;
+  color: #475569;
+  font-size: 0.78rem;
+  font-weight: 600;
+  text-transform: uppercase;
+  letter-spacing: 0.5px;
+  padding: 0.75rem 1rem;
+  border-bottom: 1px solid var(--border-color);
+}
+
+.custom-table td {
+  padding: 0.85rem 1rem;
+  vertical-align: middle;
+  border-bottom: 1px solid #F1F5F9;
+  font-size: 0.85rem;
+}
+
+.custom-table tr:hover td {
+  background-color: #F8FAFC;
+}
+
+/* Badges & Pills */
+.badge-role {
+  font-size: 0.7rem;
+  padding: 0.25rem 0.6rem;
+  border-radius: 12px;
+  font-weight: 600;
+}
+
+.badge-admin {
+  background-color: rgba(139, 92, 246, 0.12);
+  color: #7C3AED;
+  border: 1px solid rgba(139, 92, 246, 0.25);
+}
+
+.badge-surveyor {
+  background-color: rgba(59, 130, 246, 0.12);
+  color: #2563EB;
+  border: 1px solid rgba(59, 130, 246, 0.25);
+}
+
+.badge-gis {
+  background-color: rgba(16, 185, 129, 0.12);
+  color: #059669;
+  border: 1px solid rgba(16, 185, 129, 0.25);
+}
+
+/* Map Container */
+#cadastral-map {
+  width: 100%;
+  height: calc(100vh - 120px);
+  border-radius: 8px;
+  border: 1px solid var(--border-color);
+  z-index: 10;
+}
+
+.map-control-panel {
+  position: absolute;
+  top: 15px;
+  right: 15px;
+  z-index: 1000;
+  background: rgba(255, 255, 255, 0.95);
+  backdrop-filter: blur(8px);
+  border: 1px solid var(--border-color);
+  border-radius: 8px;
+  padding: 12px;
+  box-shadow: 0 4px 16px rgba(0, 0, 0, 0.1);
+  max-width: 300px;
+}
+
+.map-legend {
+  font-size: 0.78rem;
+  line-height: 1.4;
+}
+
+.legend-color-box {
+  width: 14px;
+  height: 14px;
+  border-radius: 3px;
+  display: inline-block;
+  margin-right: 6px;
+  vertical-align: middle;
+}
+
+/* Breadcrumbs */
+.breadcrumb-custom {
+  font-size: 0.8rem;
+  margin-bottom: 1rem;
+}
+
+.breadcrumb-custom a {
+  color: var(--text-muted);
+  text-decoration: none;
+}
+
+.breadcrumb-custom a:hover {
+  color: var(--primary-blue);
+}
+
+/* Statutory Disclaimer Banner */
+.disclaimer-banner {
+  background-color: #FEF2F2;
+  border-left: 4px solid #EF4444;
+  padding: 0.75rem 1rem;
+  border-radius: 4px;
+  font-size: 0.82rem;
+  color: #991B1B;
+  display: flex;
+  align-items: center;
+  gap: 0.75rem;
+  margin-bottom: 1.25rem;
+}
+

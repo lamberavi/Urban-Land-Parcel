@@ -1,0 +1,155 @@
+{% extends 'base.html' %}
+
+{% block title %}Parcels Register - {{ project.name }} - UrbanCadastral AI{% endblock %}
+
+{% block content %}
+<div class="container-fluid p-0">
+    <nav class="breadcrumb-custom">
+        <a href="{% url 'dashboard' %}">Dashboard</a> /
+        <a href="{% url 'project_detail' project_id=project.id %}">{{ project.name }}</a> /
+        <span class="text-dark fw-semibold">Parcels Register</span>
+    </nav>
+
+    <div class="d-flex justify-content-between align-items-center mb-4">
+        <div>
+            <h4 class="fw-bold mb-1">Preliminary Cadastral Parcel Register</h4>
+            <p class="text-muted small mb-0">Project: <strong>{{ project.name }}</strong> ({{ project.locality }}, {{ project.district }}) &bull; Non-Title Preliminary Boundaries</p>
+        </div>
+        <div class="d-flex gap-2">
+            <a href="{% url 'map_view' project_id=project.id %}" class="btn btn-primary btn-sm fw-semibold">
+                <i class="bi bi-map me-1"></i>View in Web GIS Map
+            </a>
+            <a href="{% url 'export_gis_data' project_id=project.id export_type='csv' %}" class="btn btn-outline-secondary btn-sm">
+                <i class="bi bi-file-earmark-spreadsheet me-1"></i>Export CSV Register
+            </a>
+        </div>
+    </div>
+
+    <!-- Filters Card -->
+    <div class="card border-0 shadow-sm rounded-3 mb-4">
+        <div class="card-body p-3">
+            <form method="get" class="row g-2 align-items-center">
+                <div class="col-md-5">
+                    <div class="input-group input-group-sm">
+                        <span class="input-group-text bg-white"><i class="bi bi-search"></i></span>
+                        <input type="text" name="q" class="form-control" placeholder="Search by Parcel Number (e.g. PCL-0001)..." value="{{ query }}">
+                    </div>
+                </div>
+                <div class="col-md-3">
+                    <select name="land_use" class="form-select form-select-sm">
+                        <option value="">All Land-Use Types</option>
+                        {% for val, label in land_uses %}
+                            <option value="{{ val }}" {% if land_use_filter == val %}selected{% endif %}>{{ label }}</option>
+                        {% endfor %}
+                    </select>
+                </div>
+                <div class="col-md-2">
+                    <select name="status" class="form-select form-select-sm">
+                        <option value="">All Verification Statuses</option>
+                        {% for val, label in statuses %}
+                            <option value="{{ val }}" {% if status_filter == val %}selected{% endif %}>{{ label }}</option>
+                        {% endfor %}
+                    </select>
+                </div>
+                <div class="col-md-1">
+                    <button type="submit" class="btn btn-sm btn-outline-secondary w-100">Filter</button>
+                </div>
+                <div class="col-md-1">
+                    <a href="{% url 'parcel_list' project_id=project.id %}" class="btn btn-sm btn-link text-muted text-decoration-none">Reset</a>
+                </div>
+            </form>
+        </div>
+    </div>
+
+    <!-- Parcels Table -->
+    <div class="card border-0 shadow-sm rounded-3">
+        <div class="card-body p-0">
+            <div class="table-responsive">
+                <table class="table custom-table mb-0">
+                    <thead>
+                        <tr>
+                            <th>Parcel Number</th>
+                            <th>Land-Use Category</th>
+                            <th>Projected Area</th>
+                            <th>Perimeter</th>
+                            <th>Buildings</th>
+                            <th>AI Confidence</th>
+                            <th>Verification Status</th>
+                            <th>Topology Status</th>
+                            <th>Actions</th>
+                        </tr>
+                    </thead>
+                    <tbody>
+                        {% for p in page_obj %}
+                        <tr>
+                            <td>
+                                <a href="{% url 'parcel_detail' parcel_id=p.id %}" class="fw-bold text-dark text-decoration-none">
+                                    {{ p.parcel_number }}
+                                </a>
+                                {% if p.is_preliminary_candidate %}
+                                    <span class="badge bg-light text-muted border ms-1" style="font-size: 0.65rem;">Candidate</span>
+                                {% endif %}
+                            </td>
+                            <td><span class="badge bg-light text-dark border">{{ p.get_land_use_display }}</span></td>
+                            <td><strong>{{ p.area_sqm|floatformat:1 }} m²</strong> ({{ p.area_sqm|divisibleby:10000|floatformat:3 }} Ha)</td>
+                            <td>{{ p.perimeter_m|floatformat:1 }} m</td>
+                            <td><span class="badge bg-light text-dark border">{{ p.building_count }}</span></td>
+                            <td><small>{{ p.confidence_score }}</small></td>
+                            <td>
+                                <span class="badge {% if p.verification_status == 'VERIFIED' %}bg-success{% elif p.verification_status == 'REQUIRES_CORRECTION' %}bg-danger{% else %}bg-warning text-dark{% endif %}">
+                                    {{ p.get_verification_status_display }}
+                                </span>
+                            </td>
+                            <td>
+                                {% if p.has_validation_errors %}
+                                    <span class="badge bg-danger" title="Open Geometry Conflict">
+                                        <i class="bi bi-exclamation-triangle-fill me-1"></i>Issue Flagged
+                                    </span>
+                                {% else %}
+                                    <span class="badge bg-success-subtle text-success border">Clean</span>
+                                {% endif %}
+                            </td>
+                            <td>
+                                <div class="btn-group btn-group-sm">
+                                    <a href="{% url 'parcel_detail' parcel_id=p.id %}" class="btn btn-outline-secondary" title="View Inspector">
+                                        <i class="bi bi-eye"></i>
+                                    </a>
+                                    <a href="{% url 'map_view' project_id=project.id %}?focus={{ p.parcel_number }}" class="btn btn-outline-primary" title="Locate on Map">
+                                        <i class="bi bi-geo-alt"></i>
+                                    </a>
+                                </div>
+                            </td>
+                        </tr>
+                        {% empty %}
+                        <tr>
+                            <td colspan="9" class="text-center py-5 text-muted">
+                                No parcels match your search criteria.
+                            </td>
+                        </tr>
+                        {% endfor %}
+                    </tbody>
+                </table>
+            </div>
+
+            <!-- Pagination -->
+            {% if page_obj.has_other_pages %}
+            <div class="card-footer bg-white border-top d-flex justify-content-between align-items-center py-2">
+                <span class="small text-muted">Showing {{ page_obj.start_index }} - {{ page_obj.end_index }} of {{ page_obj.paginator.count }} parcels</span>
+                <nav>
+                    <ul class="pagination pagination-sm mb-0">
+                        {% if page_obj.has_previous %}
+                            <li class="page-item"><a class="page-link" href="?page={{ page_obj.previous_page_number }}{% if query %}&q={{ query }}{% endif %}">&laquo;</a></li>
+                        {% endif %}
+                        <li class="page-item disabled"><span class="page-link">{{ page_obj.number }}</span></li>
+                        {% if page_obj.has_next %}
+                            <li class="page-item"><a class="page-link" href="?page={{ page_obj.next_page_number }}{% if query %}&q={{ query }}{% endif %}">&raquo;</a></li>
+                        {% endif %}
+                    </ul>
+                </nav>
+            </div>
+            {% endif %}
+        </div>
+    </div>
+</div>
+{% endblock %}
+

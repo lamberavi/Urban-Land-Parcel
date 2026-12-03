@@ -1,0 +1,70 @@
+{% extends 'base.html' %}
+
+{% block title %}System Activity Logs - UrbanCadastral AI{% endblock %}
+
+{% block content %}
+<div class="container-fluid p-0">
+    <div class="d-flex justify-content-between align-items-center mb-4">
+        <div>
+            <h4 class="fw-bold mb-1">System Audit & Activity Logs</h4>
+            <p class="text-muted small mb-0">Complete historical audit trail of cadastral operations, AI pipeline executions, and user verifications.</p>
+        </div>
+        <a href="{% url 'dashboard' %}" class="btn btn-outline-secondary btn-sm">
+            <i class="bi bi-arrow-left me-1"></i>Back to Overview
+        </a>
+    </div>
+
+    <div class="card border-0 shadow-sm rounded-3">
+        <div class="card-body p-0">
+            <div class="table-responsive">
+                <table class="table custom-table mb-0">
+                    <thead>
+                        <tr>
+                            <th>Timestamp</th>
+                            <th>Officer / User</th>
+                            <th>Operation Action</th>
+                            <th>Project Reference</th>
+                            <th>Details & Context</th>
+                            <th>IP Address</th>
+                        </tr>
+                    </thead>
+                    <tbody>
+                        {% for log in logs %}
+                        <tr>
+                            <td class="text-muted" style="white-space: nowrap; font-size: 0.8rem;">
+                                {{ log.created_at|date:"d-M-Y H:i:s" }}
+                            </td>
+                            <td>
+                                <strong>{{ log.user.username|default:"System Engine" }}</strong>
+                                {% if log.user %}
+                                <div class="text-muted" style="font-size: 0.72rem;">{{ log.user.get_role_display }}</div>
+                                {% endif %}
+                            </td>
+                            <td>
+                                <span class="badge bg-light text-dark border">{{ log.action }}</span>
+                            </td>
+                            <td>
+                                {% if log.project_id %}
+                                    <a href="{% url 'project_detail' project_id=log.project_id %}" class="text-decoration-none">
+                                        Project #{{ log.project_id }}
+                                    </a>
+                                {% else %}
+                                    <span class="text-muted">—</span>
+                                {% endif %}
+                            </td>
+                            <td>{{ log.details }}</td>
+                            <td><code>{{ log.ip_address|default:"127.0.0.1" }}</code></td>
+                        </tr>
+                        {% empty %}
+                        <tr>
+                            <td colspan="6" class="text-center py-4 text-muted">No activity logs recorded.</td>
+                        </tr>
+                        {% endfor %}
+                    </tbody>
+                </table>
+            </div>
+        </div>
+    </div>
+</div>
+{% endblock %}
+

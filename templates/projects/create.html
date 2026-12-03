@@ -1,0 +1,109 @@
+{% extends 'base.html' %}
+
+{% block title %}Create Mapping Project - UrbanCadastral AI{% endblock %}
+
+{% block content %}
+<div class="container-fluid p-0">
+    <div class="row justify-content-center">
+        <div class="col-lg-9">
+            <div class="card border-0 shadow-sm rounded-3">
+                <div class="card-header bg-white border-bottom py-3 d-flex justify-content-between align-items-center">
+                    <h5 class="fw-bold mb-0 text-dark">
+                        <i class="bi bi-folder-plus text-primary me-2"></i>Create New Urban Cadastral Project
+                    </h5>
+                    <a href="{% url 'project_list' %}" class="btn btn-outline-secondary btn-sm">Cancel</a>
+                </div>
+                <div class="card-body p-4">
+                    <form method="post">
+                        {% csrf_token %}
+
+                        <div class="row mb-3">
+                            <div class="col-md-12">
+                                <label class="form-label small fw-semibold">Project Name *</label>
+                                {{ form.name }}
+                                <small class="text-muted">Enter a distinct official survey identifier (e.g., Lucknow Ward 8 Cadastral Drone Mapping).</small>
+                            </div>
+                        </div>
+
+                        <div class="row mb-3">
+                            <div class="col-md-3">
+                                <label class="form-label small fw-semibold">State *</label>
+                                {{ form.state }}
+                            </div>
+                            <div class="col-md-3">
+                                <label class="form-label small fw-semibold">District *</label>
+                                {{ form.district }}
+                            </div>
+                            <div class="col-md-3">
+                                <label class="form-label small fw-semibold">City / Tehsil *</label>
+                                {{ form.city }}
+                            </div>
+                            <div class="col-md-3">
+                                <label class="form-label small fw-semibold">Locality / Ward *</label>
+                                {{ form.locality }}
+                            </div>
+                        </div>
+
+                        <div class="row mb-3">
+                            <div class="col-md-4">
+                                <label class="form-label small fw-semibold">Center Latitude (WGS84) *</label>
+                                {{ form.center_latitude }}
+                                <small class="text-muted">e.g. 25.3176</small>
+                            </div>
+                            <div class="col-md-4">
+                                <label class="form-label small fw-semibold">Center Longitude (WGS84) *</label>
+                                {{ form.center_longitude }}
+                                <small class="text-muted">e.g. 82.9739</small>
+                            </div>
+                            <div class="col-md-4">
+                                <label class="form-label small fw-semibold">Approx. Extent (Hectares)</label>
+                                {{ form.target_area_hectares }}
+                            </div>
+                        </div>
+
+                        <div class="row mb-3">
+                            <div class="col-md-4">
+                                <label class="form-label small fw-semibold">Coordinate Reference System</label>
+                                {{ form.crs_code }}
+                            </div>
+                            <div class="col-md-4">
+                                <label class="form-label small fw-semibold">Project Initial Status</label>
+                                {{ form.status }}
+                            </div>
+                            <div class="col-md-4">
+                                <label class="form-label small fw-semibold">Assign Lead Surveyor</label>
+                                {{ form.assigned_surveyor }}
+                            </div>
+                        </div>
+
+                        <div class="row mb-3">
+                            <div class="col-md-6">
+                                <label class="form-label small fw-semibold">Assign GIS Verification Officer</label>
+                                {{ form.assigned_gis_officer }}
+                            </div>
+                        </div>
+
+                        <div class="mb-4">
+                            <label class="form-label small fw-semibold">Survey Scope & Description</label>
+                            {{ form.survey_description }}
+                        </div>
+
+                        <div class="p-3 bg-light rounded small text-muted mb-4">
+                            <i class="bi bi-info-circle me-1 text-primary"></i>
+                            After saving the project, you can upload drone orthophotos, ORI datasets, DSM/DTM rasters, and existing revenue GIS shapefiles for AI feature extraction.
+                        </div>
+
+                        <div class="d-flex justify-content-end gap-2">
+                            <a href="{% url 'project_list' %}" class="btn btn-outline-secondary px-4">Cancel</a>
+                            <button type="submit" class="btn btn-primary px-4 fw-semibold">
+                                <i class="bi bi-check2-circle me-1"></i>Create Project
+                            </button>
+                        </div>
+                    </form>
+                </div>
+            </div>
+        </div>
+    </div>
+</div>
+{% endblock %}
+

@@ -1,0 +1,283 @@
+{% extends 'base.html' %}
+
+{% block title %}Parcel {{ parcel.parcel_number }} - UrbanCadastral AI{% endblock %}
+
+{% block content %}
+<div class="container-fluid p-0">
+    <nav class="breadcrumb-custom">
+        <a href="{% url 'dashboard' %}">Dashboard</a> /
+        <a href="{% url 'project_detail' project_id=project.id %}">{{ project.name }}</a> /
+        <a href="{% url 'parcel_list' project_id=project.id %}">Parcels</a> /
+        <span class="text-dark fw-semibold">{{ parcel.parcel_number }}</span>
+    </nav>
+
+    <!-- Disclaimers -->
+    <div class="disclaimer-banner">
+        <i class="bi bi-shield-alert fs-5"></i>
+        <div>
+            <strong>Preliminary Cadastral Candidate:</strong> Parcel {{ parcel.parcel_number }} is an AI-inferred boundary candidate. It does NOT represent legally binding land ownership title until field verification is approved and gazetted by the competent revenue authority.
+        </div>
+    </div>
+
+    <div class="row">
+        <!-- Left Column: Details & Verification -->
+        <div class="col-lg-7 mb-4">
+            <!-- Core Attributes -->
+            <div class="card border-0 shadow-sm rounded-3 mb-4">
+                <div class="card-header bg-white border-bottom py-3 d-flex justify-content-between align-items-center">
+                    <h5 class="fw-bold mb-0 text-dark">
+                        <i class="bi bi-bounding-box text-primary me-2"></i>Parcel {{ parcel.parcel_number }}
+                    </h5>
+                    <span class="badge {% if parcel.verification_status == 'VERIFIED' %}bg-success{% elif parcel.verification_status == 'REQUIRES_CORRECTION' %}bg-danger{% else %}bg-warning text-dark{% endif %}">
+                        {{ parcel.get_verification_status_display }}
+                    </span>
+                </div>
+                <div class="card-body p-4">
+                    <div class="row g-3 mb-3">
+                        <div class="col-md-6">
+                            <label class="text-muted small">Project</label>
+                            <div class="fw-semibold">
+                                <a href="{% url 'project_detail' project_id=project.id %}" class="text-decoration-none">
+                                    {{ project.name }}
+                                </a>
+                            </div>
+                        </div>
+                        <div class="col-md-6">
+                            <label class="text-muted small">Land-Use Category</label>
+                            <div class="fw-semibold">{{ parcel.get_land_use_display }}</div>
+                        </div>
+                    </div>
+
+                    <div class="row g-3 mb-3">
+                        <div class="col-md-6">
+                            <label class="text-muted small">Projected Area (UTM Metric)</label>
+                            <div class="fs-5 fw-bold text-dark">{{ parcel.area_sqm|floatformat:2 }} m²</div>
+                            <small class="text-muted">Approx. {{ parcel.area_sqm|divisibleby:10000|floatformat:4 }} Hectares</small>
+                        </div>
+                        <div class="col-md-6">
+                            <label class="text-muted small">Boundary Perimeter</label>
+                            <div class="fs-5 fw-bold text-dark">{{ parcel.perimeter_m|floatformat:2 }} m</div>
+                            <small class="text-muted">Calculated in local UTM projection</small>
+                        </div>
+                    </div>
+
+                    <div class="row g-3 mb-3">
+                        <div class="col-md-6">
+                            <label class="text-muted small">AI Extraction Confidence</label>
+                            <div class="fw-semibold">{{ parcel.confidence_score|floatformat:2 }} / 1.00</div>
+                        </div>
+                        <div class="col-md-6">
+                            <label class="text-muted small">Contained Buildings</label>
+                            <div class="fw-semibold">{{ buildings.count }} Buildings</div>
+                        </div>
+                    </div>
+
+                    <div class="mb-3">
+                        <label class="text-muted small">Surveyor & Officer Notes</label>
+                        <div class="p-3 bg-light rounded small">
+                            {{ parcel.surveyor_notes|default:"No field notes attached to this parcel." }}
+                        </div>
+                    </div>
+
+                    <div class="d-flex gap-2 mt-4">
+                        <a href="{% url 'map_view' project_id=project.id %}?focus={{ parcel.parcel_number }}" class="btn btn-primary btn-sm fw-semibold">
+                            <i class="bi bi-map me-1"></i>Inspect & Edit on Web GIS Map
+                        </a>
+                        <a href="{% url 'parcel_list' project_id=project.id %}" class="btn btn-outline-secondary btn-sm">
+                            <i class="bi bi-arrow-left me-1"></i>Back to Register
+                        </a>
+                    </div>
+                </div>
+            </div>
+
+            <!-- Field Verification Decision Form (For GIS Officers / Admins) -->
+            <div class="card border-0 shadow-sm rounded-3 mb-4">
+                <div class="card-header bg-white border-bottom py-3">
+                    <h6 class="fw-bold mb-0 text-dark">
+                        <i class="bi bi-patch-check-fill text-success me-2"></i>Official Boundary Verification
+                    </h6>
+                </div>
+                <div class="card-body p-4">
+                    {% if user.is_gis_officer_role or user.is_admin_role %}
+                    <form method="post" action="{% url 'verify_parcel' parcel_id=parcel.id %}">
+                        {% csrf_token %}
+                        <div class="mb-3">
+                            <label class="form-label small fw-semibold">Verification Decision *</label>
+                            <select name="verification_status" class="form-select">
+                                {% for val, label in statuses %}
+                                    <option value="{{ val }}" {% if parcel.verification_status == val %}selected{% endif %}>{{ label }}</option>
+                                {% endfor %}
+                            </select>
+                        </div>
+                        <div class="mb-3">
+                            <label class="form-label small fw-semibold">Reviewer Comments / Ground Survey Remarks</label>
+                            <textarea name="reviewer_comments" class="form-control" rows="3" placeholder="Enter findings from GNSS rover comparison or field ground check..."></textarea>
+                        </div>
+                        <button type="submit" class="btn btn-success btn-sm fw-semibold">
+                            <i class="bi bi-check-lg me-1"></i>Submit Verification Determination
+                        </button>
+                    </form>
+                    {% else %}
+                    <div class="alert alert-secondary small mb-0">
+                        <i class="bi bi-lock me-1"></i>Only authorized GIS Verification Officers or System Administrators can verify cadastral boundaries.
+                    </div>
+                    {% endif %}
+                </div>
+            </div>
+
+            <!-- Audit Trail -->
+            <div class="card border-0 shadow-sm rounded-3">
+                <div class="card-header bg-white border-bottom py-3">
+                    <h6 class="fw-bold mb-0 text-dark"><i class="bi bi-clock-history me-2 text-primary"></i>Verification History & Audit Trail</h6>
+                </div>
+                <div class="card-body p-0">
+                    <div class="table-responsive">
+                        <table class="table custom-table mb-0">
+                            <thead>
+                                <tr>
+                                    <th>Date</th>
+                                    <th>Officer</th>
+                                    <th>Status Change</th>
+                                    <th>Comments</th>
+                                </tr>
+                            </thead>
+                            <tbody>
+                                {% for h in audit_trail %}
+                                <tr>
+                                    <td class="text-muted" style="white-space: nowrap;"><small>{{ h.created_at|date:"d-M-Y H:i" }}</small></td>
+                                    <td><strong>{{ h.verified_by.username|default:"System" }}</strong></td>
+                                    <td><small>{{ h.previous_status }} &rarr; <strong>{{ h.new_status }}</strong></small></td>
+                                    <td><small>{{ h.reviewer_comments|truncatechars:45 }}</small></td>
+                                </tr>
+                                {% empty %}
+                                <tr>
+                                    <td colspan="4" class="text-center py-3 text-muted">No prior verification entries recorded.</td>
+                                </tr>
+                                {% endfor %}
+                            </tbody>
+                        </table>
+                    </div>
+                </div>
+            </div>
+        </div>
+
+        <!-- Right Column: Buildings, Validation & Ground Truth -->
+        <div class="col-lg-5">
+            <!-- Buildings List -->
+            <div class="card border-0 shadow-sm rounded-3 mb-4">
+                <div class="card-header bg-white border-bottom py-3">
+                    <h6 class="fw-bold mb-0 text-dark"><i class="bi bi-buildings me-2 text-warning"></i>Contained Buildings ({{ buildings.count }})</h6>
+                </div>
+                <div class="card-body p-0">
+                    <div class="table-responsive">
+                        <table class="table custom-table mb-0">
+                            <thead>
+                                <tr>
+                                    <th>Building ID</th>
+                                    <th>Type</th>
+                                    <th>Area (m²)</th>
+                                    <th>Confidence</th>
+                                </tr>
+                            </thead>
+                            <tbody>
+                                {% for b in buildings %}
+                                <tr>
+                                    <td><strong>{{ b.building_id }}</strong></td>
+                                    <td><small>{{ b.building_type }}</small></td>
+                                    <td>{{ b.area_sqm|floatformat:1 }}</td>
+                                    <td><small>{{ b.confidence_score }}</small></td>
+                                </tr>
+                                {% empty %}
+                                <tr>
+                                    <td colspan="4" class="text-center py-3 text-muted">No building footprints situated inside this plot.</td>
+                                </tr>
+                                {% endfor %}
+                            </tbody>
+                        </table>
+                    </div>
+                </div>
+            </div>
+
+            <!-- Topology Validation Flags -->
+            <div class="card border-0 shadow-sm rounded-3 mb-4">
+                <div class="card-header bg-white border-bottom py-3">
+                    <h6 class="fw-bold mb-0 text-dark"><i class="bi bi-exclamation-octagon me-2 text-danger"></i>Topology Validation Findings</h6>
+                </div>
+                <div class="card-body p-0">
+                    <div class="table-responsive">
+                        <table class="table custom-table mb-0">
+                            <thead>
+                                <tr>
+                                    <th>Issue</th>
+                                    <th>Severity</th>
+                                    <th>Status</th>
+                                </tr>
+                            </thead>
+                            <tbody>
+                                {% for v in validation_issues %}
+                                <tr>
+                                    <td>
+                                        <strong>{{ v.get_issue_type_display }}</strong>
+                                        <div class="text-muted" style="font-size: 0.72rem;">{{ v.description }}</div>
+                                    </td>
+                                    <td>
+                                        <span class="badge {% if v.severity == 'CRITICAL' %}bg-danger{% else %}bg-warning text-dark{% endif %}">
+                                            {{ v.severity }}
+                                        </span>
+                                    </td>
+                                    <td><span class="badge bg-light text-dark border">{{ v.status }}</span></td>
+                                </tr>
+                                {% empty %}
+                                <tr>
+                                    <td colspan="3" class="text-center py-3 text-success">
+                                        <i class="bi bi-check-circle-fill me-1"></i>No geometry issues flagged for this parcel.
+                                    </td>
+                                </tr>
+                                {% endfor %}
+                            </tbody>
+                        </table>
+                    </div>
+                </div>
+            </div>
+
+            <!-- Ground Truth GNSS Proximity -->
+            <div class="card border-0 shadow-sm rounded-3">
+                <div class="card-header bg-white border-bottom py-3">
+                    <h6 class="fw-bold mb-0 text-dark"><i class="bi bi-pin-map me-2 text-success"></i>Ground Truth Proximity ({{ ground_truth_points.count }})</h6>
+                </div>
+                <div class="card-body p-0">
+                    <div class="table-responsive">
+                        <table class="table custom-table mb-0">
+                            <thead>
+                                <tr>
+                                    <th>Point ID</th>
+                                    <th>Source</th>
+                                    <th>Offset</th>
+                                </tr>
+                            </thead>
+                            <tbody>
+                                {% for gt in ground_truth_points %}
+                                <tr>
+                                    <td><strong>{{ gt.point_id }}</strong></td>
+                                    <td><small>{{ gt.get_source_type_display }}</small></td>
+                                    <td>
+                                        <span class="badge {% if gt.displacement_m <= 0.15 %}bg-success{% else %}bg-warning text-dark{% endif %}">
+                                            {{ gt.displacement_m }} m
+                                        </span>
+                                    </td>
+                                </tr>
+                                {% empty %}
+                                <tr>
+                                    <td colspan="3" class="text-center py-3 text-muted">No GNSS ground control points linked to this plot.</td>
+                                </tr>
+                                {% endfor %}
+                            </tbody>
+                        </table>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </div>
+</div>
+{% endblock %}
+

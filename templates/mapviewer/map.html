@@ -1,0 +1,546 @@
+{% extends 'base.html' %}
+
+{% block title %}Interactive Cadastral GIS Map - {{ project.name }} - UrbanCadastral AI{% endblock %}
+
+{% block content %}
+<div class="container-fluid p-0 position-relative">
+    <!-- Map Header Toolbar -->
+    <div class="d-flex flex-wrap justify-content-between align-items-center mb-2 gap-2">
+        <div class="d-flex align-items-center gap-2">
+            <h5 class="fw-bold mb-0 text-dark">
+                <i class="bi bi-map-fill text-primary me-2"></i>{{ project.name }}
+            </h5>
+            <span class="badge bg-primary-subtle text-primary border">{{ project.locality }}, {{ project.district }}</span>
+            <span class="badge bg-light text-muted border">EPSG:4326</span>
+        </div>
+
+        <div class="d-flex align-items-center gap-2">
+            <!-- Search Parcel By ID -->
+            <div class="input-group input-group-sm" style="width: 200px;">
+                <input type="text" id="searchParcelInput" class="form-control" placeholder="Search Parcel ID...">
+                <button class="btn btn-outline-secondary" type="button" id="searchParcelBtn"><i class="bi bi-search"></i></button>
+            </div>
+
+            <!-- Layer Toggler Modal / Offcanvas Trigger -->
+            <button class="btn btn-sm btn-outline-secondary" id="toggleLayersBtn">
+                <i class="bi bi-layers-half me-1"></i>Layers & Legend
+            </button>
+
+            <!-- Boundary Edit Mode Toggle -->
+            {% if user.is_gis_officer_role or user.is_admin_role or user.is_surveyor_role %}
+            <button class="btn btn-sm btn-outline-primary" id="enableEditBtn">
+                <i class="bi bi-pencil me-1"></i>Edit Boundary
+            </button>
+            <button class="btn btn-sm btn-success fw-semibold" id="saveBoundaryBtn" style="display: none;">
+                <i class="bi bi-check2-circle me-1"></i>Save Boundary
+            </button>
+            <button class="btn btn-sm btn-outline-danger" id="cancelEditBtn" style="display: none;">
+                Cancel
+            </button>
+            {% endif %}
+
+            <a href="{% url 'project_detail' project_id=project.id %}" class="btn btn-sm btn-outline-secondary">
+                <i class="bi bi-arrow-left me-1"></i>Project
+            </a>
+        </div>
+    </div>
+
+    <!-- Map Canvas & Overlays -->
+    <div class="position-relative">
+        <div id="cadastral-map"></div>
+
+        <!-- Floating Coordinates & Zoom Info -->
+        <div class="position-absolute bottom-0 start-0 m-3 px-3 py-1 bg-white bg-opacity-90 rounded border shadow-sm small" style="z-index: 1000; font-family: monospace;">
+            <span id="coordDisplay">Lat: {{ center_lat|floatformat:4 }}, Lon: {{ center_lon|floatformat:4 }}</span>
+            &bull; <span id="scaleDisplay">Scale: UTM</span>
+        </div>
+
+        <!-- Layer Control & Legend Panel (Floating) -->
+        <div class="map-control-panel" id="layerControlPanel">
+            <div class="d-flex justify-content-between align-items-center mb-2 pb-2 border-bottom">
+                <h6 class="fw-bold mb-0 small text-dark"><i class="bi bi-layers text-primary me-1"></i>Layer Controls</h6>
+                <button type="button" class="btn-close btn-sm" id="closeLayerPanelBtn"></button>
+            </div>
+
+            <!-- Base Layer Radios -->
+            <div class="mb-3">
+                <label class="fw-semibold text-muted" style="font-size: 0.72rem;">BASE MAP</label>
+                <div class="form-check form-check-sm">
+                    <input class="form-check-input" type="radio" name="baseMapRadio" id="baseOsm" value="osm" checked>
+                    <label class="form-check-label small" for="baseOsm">OpenStreetMap Standard</label>
+                </div>
+                <div class="form-check form-check-sm">
+                    <input class="form-check-input" type="radio" name="baseMapRadio" id="baseSatellite" value="satellite">
+                    <label class="form-check-label small" for="baseSatellite">Esri World Imagery (Satellite)</label>
+                </div>
+            </div>
+
+            <!-- Vector & Raster Overlays -->
+            <div class="mb-3">
+                <label class="fw-semibold text-muted" style="font-size: 0.72rem;">CADASTRAL LAYERS</label>
+                
+                <div class="form-check form-switch mb-1">
+                    <input class="form-check-input" type="checkbox" id="toggleParcels" checked>
+                    <label class="form-check-label small" for="toggleParcels">
+                        <span class="legend-color-box" style="background: #3B82F6; border: 1px solid #1D4ED8;"></span>
+                        Candidate Parcels ({{ total_parcels }})
+                    </label>
+                </div>
+
+                <div class="form-check form-switch mb-1">
+                    <input class="form-check-input" type="checkbox" id="toggleBuildings" checked>
+                    <label class="form-check-label small" for="toggleBuildings">
+                        <span class="legend-color-box" style="background: #F59E0B; border: 1px solid #B45309;"></span>
+                        Building Footprints ({{ total_buildings }})
+                    </label>
+                </div>
+
+                <div class="form-check form-switch mb-1">
+                    <input class="form-check-input" type="checkbox" id="toggleRoads" checked>
+                    <label class="form-check-label small" for="toggleRoads">
+                        <span class="legend-color-box" style="background: #64748B; border: 1px solid #334155;"></span>
+                        Road Network ({{ total_roads }})
+                    </label>
+                </div>
+
+                <div class="form-check form-switch mb-1">
+                    <input class="form-check-input" type="checkbox" id="toggleLandUse">
+                    <label class="form-check-label small" for="toggleLandUse">
+                        <span class="legend-color-box" style="background: #10B981; border: 1px solid #047857;"></span>
+                        Land-Use Zones
+                    </label>
+                </div>
+
+                <div class="form-check form-switch mb-1">
+                    <input class="form-check-input" type="checkbox" id="toggleGroundTruth" checked>
+                    <label class="form-check-label small" for="toggleGroundTruth">
+                        <span class="legend-color-box" style="background: #10B981; border-radius: 50%;"></span>
+                        GNSS Ground Control ({{ total_ground_truth }})
+                    </label>
+                </div>
+
+                <div class="form-check form-switch mb-1">
+                    <input class="form-check-input" type="checkbox" id="toggleValidation" checked>
+                    <label class="form-check-label small text-danger" for="toggleValidation">
+                        <span class="legend-color-box" style="background: #EF4444; border: 1px dashed #B91C1C;"></span>
+                        Topology Errors ({{ total_validation_errors }})
+                    </label>
+                </div>
+            </div>
+
+            <!-- Drone Orthophoto Opacity Slider -->
+            {% if orthophoto %}
+            <div class="mb-3 pt-2 border-top">
+                <div class="d-flex justify-content-between align-items-center mb-1">
+                    <label class="fw-semibold text-muted" style="font-size: 0.72rem;">DRONE ORTHOPHOTO</label>
+                    <span id="orthoOpacityVal" class="small text-muted">85%</span>
+                </div>
+                <input type="range" class="form-range" min="0" max="100" value="85" id="orthoOpacitySlider">
+            </div>
+            {% endif %}
+
+            <!-- Legend Info -->
+            <div class="pt-2 border-top map-legend text-muted">
+                <div><small><strong>Click any parcel</strong> for area, land use, confidence & validation details.</small></div>
+            </div>
+        </div>
+    </div>
+</div>
+{% endblock %}
+
+{% block extra_js %}
+<script>
+document.addEventListener('DOMContentLoaded', () => {
+    const centerLat = {{ center_lat }};
+    const centerLon = {{ center_lon }};
+    const projectId = {{ project.id }};
+
+    // Initialize Map
+    const map = L.map('cadastral-map', {
+        center: [centerLat, centerLon],
+        zoom: 17,
+        zoomControl: true,
+    });
+
+    // Base Layers
+    const osmLayer = L.tileLayer('https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png', {
+        maxZoom: 21,
+        maxNativeZoom: 19,
+        attribution: '&copy; OpenStreetMap contributors'
+    }).addTo(map);
+
+    const satelliteLayer = L.tileLayer('https://server.arcgisonline.com/ArcGIS/rest/services/World_Imagery/MapServer/tile/{z}/{y}/{x}', {
+        maxZoom: 21,
+        maxNativeZoom: 19,
+        attribution: 'Tiles &copy; Esri &mdash; Source: Esri, i-cubed, USDA, USGS, AEX, GeoEye, Getmapping, Aerogrid, IGN, IGP, UPR-EGP, and the GIS User Community'
+    });
+
+    // Base Map Switcher
+    document.querySelectorAll('input[name="baseMapRadio"]').forEach(radio => {
+        radio.addEventListener('change', (e) => {
+            if (e.target.value === 'osm') {
+                map.removeLayer(satelliteLayer);
+                map.addLayer(osmLayer);
+            } else {
+                map.removeLayer(osmLayer);
+                map.addLayer(satelliteLayer);
+            }
+        });
+    });
+
+    // Layer Groups
+    const parcelLayerGroup = L.layerGroup().addTo(map);
+    const buildingLayerGroup = L.layerGroup().addTo(map);
+    const roadLayerGroup = L.layerGroup().addTo(map);
+    const landUseLayerGroup = L.layerGroup();
+    const validationLayerGroup = L.layerGroup().addTo(map);
+    const groundTruthLayerGroup = L.layerGroup().addTo(map);
+    let droneOrthoOverlay = null;
+
+    let selectedParcelFeature = null;
+    let selectedParcelLayer = null;
+    let isEditMode = false;
+
+    // Land-use color map
+    const landUseColors = {
+        'RESIDENTIAL': '#3B82F6',
+        'COMMERCIAL': '#EC4899',
+        'INDUSTRIAL': '#8B5CF6',
+        'VEGETATION': '#10B981',
+        'OPEN_LAND': '#F59E0B',
+        'WATER_BODY': '#06B6D4',
+        'TRANSPORTATION': '#64748B',
+        'INSTITUTIONAL': '#EAB308',
+        'OTHER': '#94A3B8'
+    };
+
+    // Load GeoJSON Layers from API
+    fetch(`/map/project/${projectId}/layers/`)
+        .then(res => res.json())
+        .then(data => {
+            // 1. Drone Orthophoto Overlay
+            if (data.orthophoto_overlay && data.orthophoto_overlay.url) {
+                droneOrthoOverlay = L.imageOverlay(
+                    data.orthophoto_overlay.url,
+                    data.orthophoto_overlay.bounds,
+                    { opacity: 0.85 }
+                ).addTo(map);
+            }
+
+            // 2. Candidate Parcels
+            if (data.parcels && data.parcels.features) {
+                L.geoJSON(data.parcels, {
+                    style: (feature) => {
+                        const luColor = landUseColors[feature.properties.land_use] || '#3B82F6';
+                        return {
+                            color: luColor,
+                            weight: 2.5,
+                            opacity: 0.9,
+                            fillColor: luColor,
+                            fillOpacity: 0.18,
+                            dashArray: feature.properties.is_preliminary ? '4, 4' : null
+                        };
+                    },
+                    onEachFeature: (feature, layer) => {
+                        layer.on('click', () => {
+                            if (!isEditMode) {
+                                openParcelPopup(feature, layer);
+                            } else {
+                                selectParcelForEditing(feature, layer);
+                            }
+                        });
+                        parcelLayerGroup.addLayer(layer);
+                    }
+                });
+            }
+
+            // 3. Buildings
+            if (data.buildings && data.buildings.features) {
+                L.geoJSON(data.buildings, {
+                    style: {
+                        color: '#B45309',
+                        weight: 1.5,
+                        fillColor: '#F59E0B',
+                        fillOpacity: 0.65
+                    },
+                    onEachFeature: (feature, layer) => {
+                        layer.bindTooltip(`<b>${feature.properties.building_id}</b><br/>Area: ${feature.properties.area_sqm} m²`, { sticky: true });
+                        buildingLayerGroup.addLayer(layer);
+                    }
+                });
+            }
+
+            // 4. Roads
+            if (data.roads && data.roads.features) {
+                L.geoJSON(data.roads, {
+                    style: {
+                        color: '#1E293B',
+                        weight: 4,
+                        opacity: 0.85
+                    },
+                    onEachFeature: (feature, layer) => {
+                        layer.bindTooltip(`<b>${feature.properties.name}</b> (${feature.properties.road_type_display})`, { sticky: true });
+                        roadLayerGroup.addLayer(layer);
+                    }
+                });
+            }
+
+            // 5. Land-Use
+            if (data.land_use && data.land_use.features) {
+                L.geoJSON(data.land_use, {
+                    style: (feature) => ({
+                        color: feature.properties.color_hex || '#00B4D8',
+                        weight: 1,
+                        fillColor: feature.properties.color_hex || '#00B4D8',
+                        fillOpacity: 0.35
+                    }),
+                    onEachFeature: (feature, layer) => {
+                        layer.bindTooltip(`<b>${feature.properties.category_display}</b>`, { sticky: true });
+                        landUseLayerGroup.addLayer(layer);
+                    }
+                });
+            }
+
+            // 6. Ground-Truth
+            if (data.ground_truth && data.ground_truth.features) {
+                L.geoJSON(data.ground_truth, {
+                    pointToLayer: (feature, latlng) => {
+                        return L.circleMarker(latlng, {
+                            radius: 6,
+                            fillColor: '#10B981',
+                            color: '#065F46',
+                            weight: 2,
+                            opacity: 1,
+                            fillOpacity: 0.9
+                        });
+                    },
+                    onEachFeature: (feature, layer) => {
+                        layer.bindPopup(`
+                            <div class="p-1">
+                                <strong class="text-success"><i class="bi bi-pin-map-fill me-1"></i>${feature.properties.point_id}</strong><br/>
+                                <small>Source: ${feature.properties.source_type_display}</small><br/>
+                                <small>Accuracy: &plusmn;${feature.properties.accuracy_m} m</small><br/>
+                                <small>Displacement: <strong>${feature.properties.displacement_m} m</strong></small>
+                            </div>
+                        `);
+                        groundTruthLayerGroup.addLayer(layer);
+                    }
+                });
+            }
+
+            // 7. Validation Errors
+            if (data.validation_errors && data.validation_errors.features) {
+                L.geoJSON(data.validation_errors, {
+                    style: {
+                        color: '#EF4444',
+                        weight: 3,
+                        dashArray: '6, 6',
+                        fillColor: '#DC2626',
+                        fillOpacity: 0.55
+                    },
+                    onEachFeature: (feature, layer) => {
+                        layer.bindPopup(`
+                            <div class="p-1">
+                                <strong class="text-danger"><i class="bi bi-exclamation-triangle-fill me-1"></i>${feature.properties.issue_type_display}</strong>
+                                <div class="small my-1">${feature.properties.description}</div>
+                                <div class="small text-muted">Suggested: ${feature.properties.suggested_correction}</div>
+                            </div>
+                        `);
+                        validationLayerGroup.addLayer(layer);
+                    }
+                });
+            }
+        })
+        .catch(err => console.error("Layer loading error:", err));
+
+    // Parcel Popup Function
+    function openParcelPopup(feature, layer) {
+        const p = feature.properties;
+        const luColor = landUseColors[p.land_use] || '#3B82F6';
+        const popupContent = `
+            <div style="min-width: 220px;" class="p-1">
+                <div class="d-flex justify-content-between align-items-center mb-1">
+                    <strong class="fs-6">${p.parcel_number}</strong>
+                    <span class="badge" style="background-color: ${luColor};">${p.land_use_display}</span>
+                </div>
+                <div class="small mb-2 text-muted">
+                    Preliminary AI Candidate Boundary
+                </div>
+                <div class="border-top border-bottom py-1 my-1 small">
+                    <div><strong>Projected Area:</strong> ${p.area_sqm} m²</div>
+                    <div><strong>Perimeter:</strong> ${p.perimeter_m} m</div>
+                    <div><strong>Contained Buildings:</strong> ${p.building_count}</div>
+                    <div><strong>AI Confidence:</strong> ${(p.confidence_score * 100).toFixed(0)}%</div>
+                    <div><strong>Verification:</strong> <span class="badge bg-light text-dark border">${p.verification_status_display}</span></div>
+                </div>
+                <div class="mt-2 text-center">
+                    <a href="/gis/parcels/${p.id}/detail/" class="btn btn-sm btn-primary py-0 px-2" style="font-size: 0.75rem;">
+                        Inspect Full Dossier
+                    </a>
+                </div>
+            </div>
+        `;
+        layer.bindPopup(popupContent).openPopup();
+    }
+
+    // Boundary Editing Workflow
+    const enableEditBtn = document.getElementById('enableEditBtn');
+    const saveBoundaryBtn = document.getElementById('saveBoundaryBtn');
+    const cancelEditBtn = document.getElementById('cancelEditBtn');
+
+    if (enableEditBtn) {
+        enableEditBtn.addEventListener('click', () => {
+            isEditMode = true;
+            enableEditBtn.style.display = 'none';
+            cancelEditBtn.style.display = 'inline-block';
+            showToast("Boundary Editing Mode", "Click any parcel to activate vertex drag handles.", "info");
+        });
+
+        cancelEditBtn.addEventListener('click', () => {
+            isEditMode = false;
+            if (selectedParcelLayer && selectedParcelLayer.editing) {
+                selectedParcelLayer.editing.disable();
+            }
+            selectedParcelLayer = null;
+            selectedParcelFeature = null;
+            enableEditBtn.style.display = 'inline-block';
+            saveBoundaryBtn.style.display = 'none';
+            cancelEditBtn.style.display = 'none';
+            showToast("Edit Cancelled", "Exited boundary modification mode.", "secondary");
+        });
+    }
+
+    function selectParcelForEditing(feature, layer) {
+        if (selectedParcelLayer && selectedParcelLayer.editing) {
+            selectedParcelLayer.editing.disable();
+        }
+        selectedParcelFeature = feature;
+        selectedParcelLayer = layer;
+        
+        // Enable editing using Leaflet.Draw / handler
+        if (layer.editing) {
+            layer.editing.enable();
+        } else {
+            // Enable dragging / vertex handles manually if available
+            layer.setStyle({ color: '#10B981', weight: 4 });
+        }
+
+        saveBoundaryBtn.style.display = 'inline-block';
+        showToast("Parcel Selected", `Editing boundaries for ${feature.properties.parcel_number}. Adjust vertices then click 'Save Boundary'.`, "success");
+    }
+
+    if (saveBoundaryBtn) {
+        saveBoundaryBtn.addEventListener('click', () => {
+            if (!selectedParcelFeature || !selectedParcelLayer) return;
+
+            const updatedGeoJSON = selectedParcelLayer.toGeoJSON().geometry;
+            const parcelId = selectedParcelFeature.properties.id;
+
+            fetch(`/gis/parcels/${parcelId}/update-boundary/`, {
+                method: 'POST',
+                headers: {
+                    'Content-Type': 'application/json',
+                    'X-CSRFToken': csrftoken
+                },
+                body: JSON.stringify({
+                    geometry: updatedGeoJSON,
+                    notes: "Boundary vertex adjusted in Web GIS interactive viewer."
+                })
+            })
+            .then(res => res.json())
+            .then(result => {
+                if (result.success) {
+                    showToast("Boundary Saved", `Parcel ${result.parcel_number} successfully updated. New Area: ${result.area_sqm} m²`, "success");
+                    if (selectedParcelLayer.editing) {
+                        selectedParcelLayer.editing.disable();
+                    }
+                    isEditMode = false;
+                    enableEditBtn.style.display = 'inline-block';
+                    saveBoundaryBtn.style.display = 'none';
+                    cancelEditBtn.style.display = 'none';
+                } else {
+                    showToast("Update Failed", result.error || "Could not save boundary.", "danger");
+                }
+            })
+            .catch(err => {
+                showToast("Network Error", err.message, "danger");
+            });
+        });
+    }
+
+    // Search Parcel
+    document.getElementById('searchParcelBtn').addEventListener('click', searchParcel);
+    document.getElementById('searchParcelInput').addEventListener('keypress', (e) => {
+        if (e.key === 'Enter') searchParcel();
+    });
+
+    function searchParcel() {
+        const query = document.getElementById('searchParcelInput').value.trim().toLowerCase();
+        if (!query) return;
+
+        let found = false;
+        parcelLayerGroup.eachLayer(layer => {
+            if (layer.feature && layer.feature.properties) {
+                const pNum = layer.feature.properties.parcel_number.toLowerCase();
+                if (pNum.includes(query)) {
+                    map.fitBounds(layer.getBounds(), { maxZoom: 19 });
+                    openParcelPopup(layer.feature, layer);
+                    found = true;
+                }
+            }
+        });
+
+        if (!found) {
+            showToast("Parcel Not Found", `No parcel matching '${query}' in this project.`, "warning");
+        }
+    }
+
+    // Layer Toggles
+    document.getElementById('toggleParcels').addEventListener('change', (e) => {
+        e.target.checked ? map.addLayer(parcelLayerGroup) : map.removeLayer(parcelLayerGroup);
+    });
+    document.getElementById('toggleBuildings').addEventListener('change', (e) => {
+        e.target.checked ? map.addLayer(buildingLayerGroup) : map.removeLayer(buildingLayerGroup);
+    });
+    document.getElementById('toggleRoads').addEventListener('change', (e) => {
+        e.target.checked ? map.addLayer(roadLayerGroup) : map.removeLayer(roadLayerGroup);
+    });
+    document.getElementById('toggleLandUse').addEventListener('change', (e) => {
+        e.target.checked ? map.addLayer(landUseLayerGroup) : map.removeLayer(landUseLayerGroup);
+    });
+    document.getElementById('toggleGroundTruth').addEventListener('change', (e) => {
+        e.target.checked ? map.addLayer(groundTruthLayerGroup) : map.removeLayer(groundTruthLayerGroup);
+    });
+    document.getElementById('toggleValidation').addEventListener('change', (e) => {
+        e.target.checked ? map.addLayer(validationLayerGroup) : map.removeLayer(validationLayerGroup);
+    });
+
+    // Orthophoto Opacity
+    const orthoSlider = document.getElementById('orthoOpacitySlider');
+    if (orthoSlider) {
+        orthoSlider.addEventListener('input', (e) => {
+            const val = e.target.value / 100.0;
+            document.getElementById('orthoOpacityVal').innerText = e.target.value + '%';
+            if (droneOrthoOverlay) {
+                droneOrthoOverlay.setOpacity(val);
+            }
+        });
+    }
+
+    // Floating panel controls
+    const layerPanel = document.getElementById('layerControlPanel');
+    document.getElementById('toggleLayersBtn').addEventListener('click', () => {
+        layerPanel.style.display = layerPanel.style.display === 'none' ? 'block' : 'none';
+    });
+    document.getElementById('closeLayerPanelBtn').addEventListener('click', () => {
+        layerPanel.style.display = 'none';
+    });
+
+    // Mouse coordinates tracker
+    map.on('mousemove', (e) => {
+        document.getElementById('coordDisplay').innerText = `Lat: ${e.latlng.lat.toFixed(5)}, Lon: ${e.latlng.lng.toFixed(5)}`;
+    });
+});
+</script>
+{% endblock %}
+
